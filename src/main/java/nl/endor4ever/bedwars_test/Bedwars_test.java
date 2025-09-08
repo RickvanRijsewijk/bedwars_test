@@ -1,0 +1,25 @@
+package nl.endor4ever.bedwars_test;
+
+import nl.endor4ever.bedwars_test.commands.FlyCommand;
+import nl.endor4ever.bedwars_test.commands.OPSwordCommand;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public final class Bedwars_test extends JavaPlugin {
+
+    @Override
+    public void onEnable() {
+        // Plugin startup logic
+        LobbyManager lobbyManager = new LobbyManager(this);
+        getServer().getPluginManager().registerEvents(new LobbyListener(lobbyManager), this);
+        getServer().getPluginManager().registerEvents(new BedListener(lobbyManager), this);
+        getServer().getPluginManager().registerEvents(new GameListener(lobbyManager), this);
+        getLogger().info("Bedwars_test has been enabled!");
+        getCommand("fly").setExecutor(new FlyCommand());
+        getCommand("opsword").setExecutor(new OPSwordCommand());
+    }
+
+    @Override
+    public void onDisable() {
+        // Plugin shutdown logic
+    }
+}

@@ -1,0 +1,18 @@
+name: bedwars_test
+version: '1.0'
+main: nl.endor4ever.bedwars_test.Bedwars_test
+api-version: '1.21'
+authors: [ Rick007110 ]
+website: https://endor4ever.nl
+
+commands:
+  fly:
+    description: Toggle flight mode
+    usage: /fly
+    permission: bedwars_test.fly
+    permission-message: You do not have permission to use this command.
+  opsword:
+    description: Give yourself an OP sword [Developers only]
+    usage: /opsword
+    permission: bedwars_test.opsword
+    permission-message: You do not have permission to use this command.
