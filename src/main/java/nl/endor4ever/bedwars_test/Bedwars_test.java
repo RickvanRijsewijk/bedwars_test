@@ -10,6 +10,10 @@ public final class Bedwars_test extends JavaPlugin {
     public void onEnable() {
         // Plugin startup logic
         LobbyManager lobbyManager = new LobbyManager(this);
+
+        // This line registers your shop listener
+        getServer().getPluginManager().registerEvents(new shop(this), this);
+
         getServer().getPluginManager().registerEvents(new LobbyListener(lobbyManager), this);
         getServer().getPluginManager().registerEvents(new BedListener(lobbyManager), this);
         getServer().getPluginManager().registerEvents(new GameListener(lobbyManager), this);

@@ -17,12 +17,14 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.util.ArrayList;
 import java.util.List;
 
-public class shop extends JavaPlugin implements Listener {
+public class shop implements Listener {
 
-    @Override
-    public void onEnable() {
-        // Register event listener
-        Bukkit.getPluginManager().registerEvents(this, this);
+    // Add this field to hold a reference to the main plugin class
+    private final JavaPlugin plugin;
+
+    // Add this constructor to accept the main plugin instance
+    public shop(JavaPlugin plugin) {
+        this.plugin = plugin;
     }
 
     @EventHandler
@@ -33,7 +35,7 @@ public class shop extends JavaPlugin implements Listener {
         if (!world.getName().equalsIgnoreCase("world")) return;
 
         // Fixed location (change coords to your desired spot)
-        Location loc = new Location(world, 100.5, 65, -200.5);
+        Location loc = new Location(world, 6, 66, 79);
 
         // Spawn villager
         Villager villager = (Villager) world.spawnEntity(loc, EntityType.VILLAGER);
