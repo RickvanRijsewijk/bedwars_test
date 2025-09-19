@@ -24,10 +24,10 @@ public class LobbyManager {
         this.plugin = plugin;
 
         // Configure your team spawns here
-        teamSpawns.put("Red",    new Location(Bukkit.getWorld("neighborhood"), -5.53, -56.00, -92.38));
-        teamSpawns.put("Blue",   new Location(Bukkit.getWorld("neighborhood"), -90.45, -56.00,  4.53));
-        teamSpawns.put("Green",  new Location(Bukkit.getWorld("neighborhood"),  91.60, -56.00, -7.41));
-        teamSpawns.put("Yellow", new Location(Bukkit.getWorld("neighborhood"),   6.38, -56.00, 89.45));
+        teamSpawns.put("Red",    new Location(Bukkit.getWorld("world1"), 0, 66, -79));
+        teamSpawns.put("Blue",   new Location(Bukkit.getWorld("world1"), 0, 66, 79));
+        teamSpawns.put("Green",  new Location(Bukkit.getWorld("world1"),  79, 66, 0));
+        teamSpawns.put("Yellow", new Location(Bukkit.getWorld("world1"),   -79, 66, 0));
     }
 
     /* =========================
@@ -69,6 +69,17 @@ public class LobbyManager {
 
     public boolean isGameRunning() {
         return gameRunning;
+    }
+
+    public boolean forceStart() {
+        if (gameRunning) return false; // already running
+
+        // cancel any countdown flag so new game state is clean
+        countdownStarted = false;
+
+        // start the game regardless of player count
+        assignTeamsAndTeleport();
+        return true;
     }
 
     /* =========================

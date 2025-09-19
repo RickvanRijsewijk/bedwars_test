@@ -16,3 +16,8 @@ commands:
     usage: /opsword
     permission: bedwars_test.opsword
     permission-message: You do not have permission to use this command.
+  forcestart:
+    description: Force start the bedwars game
+    usage: /forcestart
+    permission: bedwars.forcestart
+    permission-message: You do not have permission to use this command.
