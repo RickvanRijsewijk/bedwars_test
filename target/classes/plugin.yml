@@ -1,5 +1,5 @@
 name: bedwars_test
-version: '1.0'
+version: '1.1'
 main: nl.endor4ever.bedwars_test.Bedwars_test
 api-version: '1.21'
 authors: [ Rick007110 ]

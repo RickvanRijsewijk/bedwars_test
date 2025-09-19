@@ -1,10 +1,9 @@
 package nl.endor4ever.bedwars_test;
 
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
-import org.bukkit.GameMode;
-import org.bukkit.Location;
+import org.bukkit.*;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitRunnable;
 
@@ -17,6 +16,10 @@ public class LobbyManager {
     private final Map<UUID, String> playerTeams = new HashMap<>();
     private final Set<String> destroyedBeds = new HashSet<>();
     private final Plugin plugin;
+
+    private final List<Location> ironGoldSpawners = new ArrayList<>();
+    private final List<Location> diamondSpawners = new ArrayList<>();
+    private final List<Location> emeraldSpawners = new ArrayList<>();
 
     private boolean countdownStarted = false;
     private boolean gameRunning = false;
@@ -138,15 +141,72 @@ public class LobbyManager {
         }
 
         gameRunning = true;
+        setupOreSpawners();
+        startOreSpawning();
         Bukkit.getServer().broadcast(Component.text("Bedwars has begun!"));
     }
 
-    // (Optional) call this when your game ends to reset state
     public void endGame() {
         gameRunning = false;
         countdownStarted = false;
         teams.clear();
         playerTeams.clear();
         destroyedBeds.clear();
+    }
+
+    public void setupOreSpawners() {
+        World world = Bukkit.getWorld("world1");
+
+        // Iron & Gold
+        ironGoldSpawners.add(new Location(world, 82, 65, 0));
+        ironGoldSpawners.add(new Location(world, 0, 65, 82));
+        ironGoldSpawners.add(new Location(world, -82, 65, 0));
+        ironGoldSpawners.add(new Location(world, 0, 65, -82));
+
+        // Diamond
+        diamondSpawners.add(new Location(world, 31, 67, 29));
+        diamondSpawners.add(new Location(world, -29, 67, 31));
+        diamondSpawners.add(new Location(world, -31, 67, -29));
+        diamondSpawners.add(new Location(world, 29, 67, -31));
+
+        // Emerald
+        emeraldSpawners.add(new Location(world, 8, 71, 12));
+        emeraldSpawners.add(new Location(world, -7, 71, -11));
+    }
+
+    public void startOreSpawning() {
+        // Iron & Gold elke 5 seconds
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                for (Location loc : ironGoldSpawners) {
+                    Location center = new Location(loc.getWorld(), loc.getX() + 0.5, loc.getY() + 1, loc.getZ() + 0.5);
+                    center.getWorld().dropItemNaturally(center, new ItemStack(Material.IRON_INGOT));
+                    center.getWorld().dropItemNaturally(center, new ItemStack(Material.GOLD_INGOT));
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 100L); // 100 ticks = 5 seconds
+
+        // Diamond every 15 seconds
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                for (Location loc : diamondSpawners) {
+                    Location center = new Location(loc.getWorld(), loc.getX() + 0.5, loc.getY() + 1, loc.getZ() + 0.5);
+                    center.getWorld().dropItemNaturally(center, new ItemStack(Material.DIAMOND));
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 300L); // 300 ticks = 15 seconds
+
+        // Emerald every 30 seconds
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                for (Location loc : emeraldSpawners) {
+                    Location center = new Location(loc.getWorld(), loc.getX() + 0.5, loc.getY() + 1, loc.getZ() + 0.5);
+                    center.getWorld().dropItemNaturally(center, new ItemStack(Material.EMERALD));
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 600L); // 600 ticks = 30 seconds
     }
 }
