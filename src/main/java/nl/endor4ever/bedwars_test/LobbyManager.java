@@ -2,6 +2,7 @@ package nl.endor4ever.bedwars_test;
 
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -35,7 +36,7 @@ public class LobbyManager {
        ========================= */
     public void addPlayer(Player player) {
         lobbyPlayers.add(player);
-        // Start countdown automatically if enough players
+
         if (lobbyPlayers.size() >= 2 && !countdownStarted && !gameRunning) {
             startCountdown();
         }
@@ -43,7 +44,7 @@ public class LobbyManager {
 
     public void removePlayer(Player player) {
         lobbyPlayers.remove(player);
-        // (Optional) also remove from team if they were assigned
+
         String team = playerTeams.remove(player.getUniqueId());
         if (team != null) {
             List<Player> list = teams.get(team);
@@ -72,12 +73,10 @@ public class LobbyManager {
     }
 
     public boolean forceStart() {
-        if (gameRunning) return false; // already running
+        if (gameRunning) return false;
 
-        // cancel any countdown flag so new game state is clean
         countdownStarted = false;
 
-        // start the game regardless of player count
         assignTeamsAndTeleport();
         return true;
     }
@@ -134,6 +133,7 @@ public class LobbyManager {
             Location spawn = teamSpawns.get(team);
             if (spawn != null) p.teleport(spawn);
             p.sendMessage("You are on team " + team + "!");
+            p.setGameMode(GameMode.SURVIVAL);
             idx++;
         }
 
