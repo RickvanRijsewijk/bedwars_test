@@ -16,6 +16,7 @@ public final class Bedwars_test extends JavaPlugin {
         getLogger().info("Bedwars_test has been enabled!");
         getCommand("fly").setExecutor(new FlyCommand());
         getCommand("opsword").setExecutor(new OPSwordCommand());
+        getServer().setDefaultGameMode(org.bukkit.GameMode.ADVENTURE);
     }
 
     @Override

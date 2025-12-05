@@ -82,7 +82,7 @@ public class LobbyManager {
 
             @Override
             public void run() {
-                if (lobbyPlayers.size() < 2) {
+                if (lobbyPlayers.isEmpty()) {
                     countdownStarted = false;
                     Bukkit.getServer().broadcast(Component.text("Not enough players. Countdown stopped."));
                     cancel();
