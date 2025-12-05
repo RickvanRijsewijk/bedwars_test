@@ -35,6 +35,9 @@ public class GameListener implements Listener {
                 setSpectatorCollision(player);
                 player.sendMessage("Your bed is destroyed! You are now a spectator until the game ends.");
             }
+        } else if (team != null && lobbyManager.isBedDestroyed(team)) {
+            player.setGameMode(org.bukkit.GameMode.SPECTATOR);
+            player.sendMessage("Your bed is destroyed! You are now in spectator mode.");
         }
     }
 
