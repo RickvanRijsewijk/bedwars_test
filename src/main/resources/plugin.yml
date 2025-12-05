@@ -1,5 +1,5 @@
 name: bedwars_test
-version: '1.0'
+version: '1.1'
 main: nl.endor4ever.bedwars_test.Bedwars_test
 api-version: '1.21'
 authors: [ Rick007110 ]
@@ -15,4 +15,9 @@ commands:
     description: Give yourself an OP sword [Developers only]
     usage: /opsword
     permission: bedwars_test.opsword
+    permission-message: You do not have permission to use this command.
+  forcestart:
+    description: Force start the bedwars game
+    usage: /forcestart
+    permission: bedwars.forcestart
     permission-message: You do not have permission to use this command.
