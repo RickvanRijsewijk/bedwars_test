@@ -23,6 +23,7 @@ public final class Bedwars_test extends JavaPlugin {
         getCommand("opsword").setExecutor(new OPSwordCommand());
         getCommand("forcestart").setExecutor(new ForceStartCommand(lobbyManager));
 
+        getServer().setDefaultGameMode(org.bukkit.GameMode.ADVENTURE);
     }
 
     @Override
