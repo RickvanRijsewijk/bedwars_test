@@ -4,7 +4,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.*;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
@@ -18,30 +17,25 @@ public class LobbyManager {
 
     private final Set<Player> lobbyPlayers = new HashSet<>();
     private final Map<String, Set<UUID>> teams = new HashMap<>();
-    private final Map<String, Location> teamSpawns = new HashMap<>();
+    private final Map<String, Location> teamSpawns = new LinkedHashMap<>();
     private final Map<UUID, String> playerTeams = new HashMap<>();
     private final Set<String> destroyedBeds = new HashSet<>();
     private final Set<UUID> eliminatedPlayers = new HashSet<>();
     private final MapResetter mapResetter = new MapResetter();
     private final Plugin plugin;
 
-    private final List<Location> ironGoldSpawners = new ArrayList<>();
-    private final List<Location> diamondSpawners = new ArrayList<>();
-    private final List<Location> emeraldSpawners = new ArrayList<>();
-    private final List<BukkitTask> generatorTasks = new ArrayList<>();
+    private final GeneratorManager generatorManager;
     private BukkitTask countdownTask;
 
     private boolean countdownStarted = false;
     private boolean gameRunning = false;
 
-    public LobbyManager(Plugin plugin) {
+    public LobbyManager(Plugin plugin, GameConfig config) {
         this.plugin = plugin;
 
-        // Configure your team spawns here
-        teamSpawns.put("Red",    new Location(Bukkit.getWorld("world1"), 0, 66, -79));
-        teamSpawns.put("Blue",   new Location(Bukkit.getWorld("world1"), 0, 66, 79));
-        teamSpawns.put("Green",  new Location(Bukkit.getWorld("world1"),  79, 66, 0));
-        teamSpawns.put("Yellow", new Location(Bukkit.getWorld("world1"),   -79, 66, 0));
+        // Team-spawns en generators komen uit config.yml
+        teamSpawns.putAll(config.getTeamSpawns());
+        generatorManager = new GeneratorManager(plugin, config.getGenerators());
     }
 
     /* =========================
@@ -169,7 +163,7 @@ public class LobbyManager {
     }
 
     public void makeSpectator(Player player) {
-        Location spectate = teamSpawns.values().stream().filter(Objects::nonNull).findFirst()
+        Location spectate = teamSpawns.values().stream().filter(l -> l != null && l.getWorld() != null).findFirst()
                 .map(l -> l.getWorld().getSpawnLocation()).orElse(player.getWorld().getSpawnLocation());
         player.teleport(spectate);
         player.setGameMode(GameMode.SPECTATOR);
@@ -280,8 +274,7 @@ public class LobbyManager {
         }
 
         gameRunning = true;
-        setupOreSpawners();
-        startOreSpawning();
+        generatorManager.start();
         Bukkit.getServer().broadcast(Component.text("Bedwars has begun!"));
     }
 
@@ -340,72 +333,7 @@ public class LobbyManager {
         Bukkit.getServer().showTitle(net.kyori.adventure.title.Title.title(title, Component.empty()));
     }
 
-    public void setupOreSpawners() {
-        ironGoldSpawners.clear();
-        diamondSpawners.clear();
-        emeraldSpawners.clear();
-
-        World world = Bukkit.getWorld("world1");
-
-        // Iron & Gold
-        ironGoldSpawners.add(new Location(world, 82, 65, 0));
-        ironGoldSpawners.add(new Location(world, 0, 65, 82));
-        ironGoldSpawners.add(new Location(world, -82, 65, 0));
-        ironGoldSpawners.add(new Location(world, 0, 65, -82));
-
-        // Diamond
-        diamondSpawners.add(new Location(world, 31, 67, 29));
-        diamondSpawners.add(new Location(world, -29, 67, 31));
-        diamondSpawners.add(new Location(world, -31, 67, -29));
-        diamondSpawners.add(new Location(world, 29, 67, -31));
-
-        // Emerald
-        emeraldSpawners.add(new Location(world, 8, 71, 12));
-        emeraldSpawners.add(new Location(world, -7, 71, -11));
-    }
-
-    public void startOreSpawning() {
-        stopOreSpawning(); // nooit dubbele generator-taken
-
-        // Iron & Gold elke 5 seconds
-        generatorTasks.add(new BukkitRunnable() {
-            @Override
-            public void run() {
-                for (Location loc : ironGoldSpawners) {
-                    Location center = new Location(loc.getWorld(), loc.getX() + 0.5, loc.getY() + 1, loc.getZ() + 0.5);
-                    center.getWorld().dropItemNaturally(center, new ItemStack(Material.IRON_INGOT));
-                    center.getWorld().dropItemNaturally(center, new ItemStack(Material.GOLD_INGOT));
-                }
-            }
-        }.runTaskTimer(plugin, 0L, 100L)); // 100 ticks = 5 seconds
-
-        // Diamond every 15 seconds
-        generatorTasks.add(new BukkitRunnable() {
-            @Override
-            public void run() {
-                for (Location loc : diamondSpawners) {
-                    Location center = new Location(loc.getWorld(), loc.getX() + 0.5, loc.getY() + 1, loc.getZ() + 0.5);
-                    center.getWorld().dropItemNaturally(center, new ItemStack(Material.DIAMOND));
-                }
-            }
-        }.runTaskTimer(plugin, 0L, 300L)); // 300 ticks = 15 seconds
-
-        // Emerald every 30 seconds
-        generatorTasks.add(new BukkitRunnable() {
-            @Override
-            public void run() {
-                for (Location loc : emeraldSpawners) {
-                    Location center = new Location(loc.getWorld(), loc.getX() + 0.5, loc.getY() + 1, loc.getZ() + 0.5);
-                    center.getWorld().dropItemNaturally(center, new ItemStack(Material.EMERALD));
-                }
-            }
-        }.runTaskTimer(plugin, 0L, 600L)); // 600 ticks = 30 seconds
-    }
-
     public void stopOreSpawning() {
-        for (BukkitTask task : generatorTasks) {
-            task.cancel();
-        }
-        generatorTasks.clear();
+        generatorManager.stop();
     }
 }

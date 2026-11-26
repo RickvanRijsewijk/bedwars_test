@@ -21,21 +21,28 @@ public class shop implements Listener {
 
     // Add this field to hold a reference to the main plugin class
     private final JavaPlugin plugin;
+    private final GameConfig config;
 
     // Add this constructor to accept the main plugin instance
-    public shop(JavaPlugin plugin) {
+    public shop(JavaPlugin plugin, GameConfig config) {
         this.plugin = plugin;
+        this.config = config;
     }
 
     @EventHandler
     public void onWorldLoad(WorldLoadEvent event) {
         World world = event.getWorld();
 
-        // Only spawn in the overworld (change name if needed)
-        if (!world.getName().equalsIgnoreCase("world")) return;
+        // Shop-plekken komen uit config.yml
+        for (GameConfig.ShopLocation shopLocation : config.getShops()) {
+            if (shopLocation.world().equalsIgnoreCase(world.getName())) {
+                spawnShop(shopLocation.toLocation(world));
+            }
+        }
+    }
 
-        // Fixed location (change coords to your desired spot)
-        Location loc = new Location(world, 6, 66, 79);
+    private void spawnShop(Location loc) {
+        World world = loc.getWorld();
 
         // Spawn villager
         Villager villager = (Villager) world.spawnEntity(loc, EntityType.VILLAGER);
