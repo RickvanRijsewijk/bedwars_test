@@ -2,54 +2,91 @@ package nl.endor4ever.bedwars_test;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.*;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.title.Title;
+import nl.endor4ever.bedwars_test.shop.ShopManager;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.util.*;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class LobbyManager {
     public enum StartResult { STARTED, ALREADY_RUNNING, NOT_ENOUGH_PLAYERS }
 
     private static final int MIN_PLAYERS = 2;
+    private static final int RESPAWN_SECONDS = 5;
+    private static final long GENERATOR_STEP_TICKS = 10L;
+    private static final int[] FORGE_INTERVAL_TICKS = {100, 70, 50, 30};
 
-    private final Set<Player> lobbyPlayers = new HashSet<>();
-    private final Map<String, Set<UUID>> teams = new HashMap<>();
-    private final Map<String, Location> teamSpawns = new HashMap<>();
-    private final Map<UUID, String> playerTeams = new HashMap<>();
-    private final Set<String> destroyedBeds = new HashSet<>();
-    private final Set<UUID> eliminatedPlayers = new HashSet<>();
-    private final MapResetter mapResetter = new MapResetter();
     private final Plugin plugin;
+    private final Set<Player> lobbyPlayers = new HashSet<>();
+    private final Map<GameTeam, Set<UUID>> teams = new EnumMap<>(GameTeam.class);
+    private final Map<UUID, GameTeam> playerTeams = new ConcurrentHashMap<>();
+    private final Set<GameTeam> destroyedBeds = EnumSet.noneOf(GameTeam.class);
+    private final Set<UUID> eliminatedPlayers = new HashSet<>();
+    private final Set<UUID> respawningPlayers = new HashSet<>();
+    private final Map<UUID, ArmorTier> armorTiers = new HashMap<>();
+    private final TeamUpgrades upgrades = new TeamUpgrades();
+    private final MapResetter mapResetter = new MapResetter();
+    private final GameScoreboard scoreboard = new GameScoreboard();
+    private final ShopManager shopManager;
 
-    private final List<Location> ironGoldSpawners = new ArrayList<>();
     private final List<Location> diamondSpawners = new ArrayList<>();
     private final List<Location> emeraldSpawners = new ArrayList<>();
-    private final List<BukkitTask> generatorTasks = new ArrayList<>();
+    private final List<BukkitTask> gameTasks = new ArrayList<>();
     private BukkitTask countdownTask;
 
     private boolean countdownStarted = false;
-    private boolean gameRunning = false;
+    private volatile boolean gameRunning = false;
 
     public LobbyManager(Plugin plugin) {
         this.plugin = plugin;
-
-        // Configure your team spawns here
-        teamSpawns.put("Red",    new Location(Bukkit.getWorld("world1"), 0, 66, -79));
-        teamSpawns.put("Blue",   new Location(Bukkit.getWorld("world1"), 0, 66, 79));
-        teamSpawns.put("Green",  new Location(Bukkit.getWorld("world1"),  79, 66, 0));
-        teamSpawns.put("Yellow", new Location(Bukkit.getWorld("world1"),   -79, 66, 0));
+        this.shopManager = new ShopManager(plugin);
     }
 
-    /* =========================
-       Public API for listeners
-       ========================= */
+    public Plugin getPlugin() {
+        return plugin;
+    }
+
+    public ShopManager getShopManager() {
+        return shopManager;
+    }
+
+    public MapResetter getMapResetter() {
+        return mapResetter;
+    }
+
+    public TeamUpgrades getUpgrades() {
+        return upgrades;
+    }
+
+    public boolean isGameRunning() {
+        return gameRunning;
+    }
+
     public void addPlayer(Player player) {
         lobbyPlayers.add(player);
-
         if (lobbyPlayers.size() >= MIN_PLAYERS && !countdownStarted && !gameRunning) {
             startCountdown();
         }
@@ -57,10 +94,8 @@ public class LobbyManager {
 
     public void removePlayer(Player player) {
         lobbyPlayers.remove(player);
-
-        // Tijdens een potje blijft de teamindeling (op UUID) bewaard, zodat de speler kan terugkomen.
         if (!gameRunning) {
-            String team = playerTeams.remove(player.getUniqueId());
+            GameTeam team = playerTeams.remove(player.getUniqueId());
             if (team != null) {
                 Set<UUID> members = teams.get(team);
                 if (members != null) members.remove(player.getUniqueId());
@@ -68,11 +103,6 @@ public class LobbyManager {
         }
     }
 
-    /**
-     * Wordt aangeroepen als een speler joint. Buiten een potje gaat de speler de lobby in.
-     * Tijdens een potje: een speler die al in een team zat en wiens bed nog staat, doet weer mee;
-     * alle anderen worden spectator.
-     */
     public void handleJoin(Player player) {
         if (!gameRunning) {
             addPlayer(player);
@@ -82,13 +112,13 @@ public class LobbyManager {
             return;
         }
 
-        String team = getPlayerTeam(player);
+        GameTeam team = getTeam(player);
         if (team != null && !isBedDestroyed(team) && !isEliminated(player)) {
-            Location spawn = teamSpawns.get(team);
-            if (spawn != null) player.teleport(spawn);
-            player.setGameMode(GameMode.SURVIVAL);
-            player.sendMessage("Welcome back! You are on team " + team + ".");
-            Bukkit.getServer().broadcast(Component.text(player.getName() + " rejoined the game.", NamedTextColor.GRAY));
+            scoreboard.joinTeam(player, team);
+            spawnIntoGame(player, team);
+            player.sendMessage(Component.text("Welcome back! You are on team ", NamedTextColor.GRAY)
+                    .append(team.coloredName()).append(Component.text(".", NamedTextColor.GRAY)));
+            Bukkit.getServer().broadcast(coloredName(player).append(Component.text(" rejoined the game.", NamedTextColor.GRAY)));
             return;
         }
 
@@ -100,25 +130,47 @@ public class LobbyManager {
         }
     }
 
-    /** Wordt aangeroepen als een speler de server verlaat. */
     public void handleQuit(Player player) {
-        boolean wasInGame = gameRunning && getPlayerTeam(player) != null
-                && player.getGameMode() == GameMode.SURVIVAL;
+        GameTeam team = getTeam(player);
+        boolean wasInGame = gameRunning && team != null && isAlive(player.getUniqueId());
+        respawningPlayers.remove(player.getUniqueId());
         removePlayer(player);
 
         if (wasInGame) {
-            String team = getPlayerTeam(player);
             String extra = isBedDestroyed(team) ? " and is eliminated." : ". They can rejoin while their bed stands.";
-            Bukkit.getServer().broadcast(Component.text(player.getName() + " left the game" + extra, NamedTextColor.GRAY));
+            Bukkit.getServer().broadcast(coloredName(player).append(Component.text(" left the game" + extra, NamedTextColor.GRAY)));
         }
 
-        // Tijdens het quit-event is de speler nog online, dus pas een tick later controleren
         scheduleWinCheck();
     }
 
-    /* =========================
-       Eliminatie en win-conditie
-       ========================= */
+    public GameTeam getTeam(Player player) {
+        return playerTeams.get(player.getUniqueId());
+    }
+
+    public Component coloredName(Player player) {
+        GameTeam team = getTeam(player);
+        return Component.text(player.getName(), team == null ? NamedTextColor.GRAY : team.color());
+    }
+
+    public List<Player> getOnlineMembers(GameTeam team) {
+        List<Player> members = new ArrayList<>();
+        for (UUID uuid : teams.getOrDefault(team, Set.of())) {
+            Player member = Bukkit.getPlayer(uuid);
+            if (member != null && member.isOnline()) members.add(member);
+        }
+        return members;
+    }
+
+    public boolean isBedDestroyed(GameTeam team) {
+        return destroyedBeds.contains(team);
+    }
+
+    public void markBedDestroyed(GameTeam team) {
+        destroyedBeds.add(team);
+        updateScoreboard();
+    }
+
     public void eliminate(Player player) {
         eliminatedPlayers.add(player.getUniqueId());
     }
@@ -127,28 +179,55 @@ public class LobbyManager {
         return eliminatedPlayers.contains(player.getUniqueId());
     }
 
-    /** Een speler leeft als hij online is, in survival speelt en niet definitief dood is. */
+    public ArmorTier getArmorTier(Player player) {
+        return armorTiers.getOrDefault(player.getUniqueId(), ArmorTier.LEATHER);
+    }
+
+    public void setArmorTier(Player player, ArmorTier tier) {
+        armorTiers.put(player.getUniqueId(), tier);
+    }
+
+    public void equip(Player player) {
+        GameTeam team = getTeam(player);
+        if (team != null) PlayerKit.equip(player, team, getArmorTier(player), upgrades);
+    }
+
+    public void applyUpgrades(Player player) {
+        GameTeam team = getTeam(player);
+        if (team != null) PlayerKit.applyUpgrades(player, team, upgrades);
+    }
+
+    public void purchaseUpgrade(GameTeam team, TeamUpgrades.Type type, Player buyer) {
+        upgrades.upgrade(team, type);
+        int level = upgrades.level(team, type);
+        Component message = coloredName(buyer)
+                .append(Component.text(" purchased ", NamedTextColor.GRAY))
+                .append(Component.text(type.displayName() + " " + level, NamedTextColor.AQUA));
+        for (Player member : getOnlineMembers(team)) {
+            PlayerKit.applyUpgrades(member, team, upgrades);
+            member.sendMessage(message);
+        }
+    }
+
     private boolean isAlive(UUID uuid) {
-        Player p = Bukkit.getPlayer(uuid);
-        return p != null && p.isOnline() && p.getGameMode() == GameMode.SURVIVAL
-                && !eliminatedPlayers.contains(uuid);
+        Player player = Bukkit.getPlayer(uuid);
+        if (player == null || !player.isOnline() || eliminatedPlayers.contains(uuid)) return false;
+        return player.getGameMode() == GameMode.SURVIVAL || respawningPlayers.contains(uuid);
     }
 
-    /** Een team is pas uit als het geen bed meer heeft én geen levende spelers. */
-    private boolean isTeamAlive(String team) {
+    private long countAlive(GameTeam team) {
+        return teams.getOrDefault(team, Set.of()).stream().filter(this::isAlive).count();
+    }
+
+    private boolean isTeamAlive(GameTeam team) {
         if (!isBedDestroyed(team)) return true;
-        return teams.getOrDefault(team, Set.of()).stream().anyMatch(this::isAlive);
+        return countAlive(team) > 0;
     }
 
-    /**
-     * Controleert de win-conditie een tick later, zodat het lopende event (bed breken,
-     * respawnen, leaven) eerst helemaal afgehandeld is.
-     */
     public void scheduleWinCheck() {
         if (gameRunning) Bukkit.getScheduler().runTask(plugin, this::checkWinCondition);
     }
 
-    /** Beëindigt het potje als er nog maar één team over is (of niemand meer meespeelt). */
     public void checkWinCondition() {
         if (!gameRunning) return;
 
@@ -158,52 +237,77 @@ public class LobbyManager {
             return;
         }
 
-        List<String> aliveTeams = teams.keySet().stream().filter(this::isTeamAlive).toList();
+        List<GameTeam> aliveTeams = teams.keySet().stream().filter(this::isTeamAlive).toList();
         if (aliveTeams.size() <= 1) {
             endGame(aliveTeams.isEmpty() ? null : aliveTeams.get(0));
         }
     }
 
-    public MapResetter getMapResetter() {
-        return mapResetter;
-    }
-
     public void makeSpectator(Player player) {
-        Location spectate = teamSpawns.values().stream().filter(Objects::nonNull).findFirst()
-                .map(l -> l.getWorld().getSpawnLocation()).orElse(player.getWorld().getSpawnLocation());
-        player.teleport(spectate);
+        World world = GameTeam.world();
+        player.teleport(world != null ? world.getSpawnLocation() : player.getWorld().getSpawnLocation());
         player.setGameMode(GameMode.SPECTATOR);
-        setSpectatorCollision(player);
+        scoreboard.joinSpectators(player);
     }
 
-    public void setSpectatorCollision(Player player) {
-        org.bukkit.scoreboard.Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
-        org.bukkit.scoreboard.Team team = scoreboard.getTeam("spectators");
-        if (team == null) {
-            team = scoreboard.registerNewTeam("spectators");
-            team.setOption(org.bukkit.scoreboard.Team.Option.COLLISION_RULE, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
+    public void beginRespawn(Player player) {
+        if (!gameRunning || !player.isOnline()) return;
+        GameTeam team = getTeam(player);
+        if (team == null) return;
+
+        if (isEliminated(player)) {
+            player.getInventory().clear();
+            makeSpectator(player);
+            player.showTitle(Title.title(
+                    Component.text("ELIMINATED!", NamedTextColor.RED, TextDecoration.BOLD),
+                    Component.text("You are now a spectator", NamedTextColor.GRAY)));
+            player.sendMessage(Component.text("Your bed is destroyed! You are now a spectator until the game ends.", NamedTextColor.RED));
+            scheduleWinCheck();
+            return;
         }
-        team.addEntry(player.getName());
+
+        UUID uuid = player.getUniqueId();
+        respawningPlayers.add(uuid);
+        player.setGameMode(GameMode.SPECTATOR);
+
+        new BukkitRunnable() {
+            int seconds = RESPAWN_SECONDS;
+
+            @Override
+            public void run() {
+                if (!gameRunning || !player.isOnline() || !respawningPlayers.contains(uuid)) {
+                    respawningPlayers.remove(uuid);
+                    cancel();
+                    return;
+                }
+                if (seconds <= 0) {
+                    respawningPlayers.remove(uuid);
+                    cancel();
+                    spawnIntoGame(player, team);
+                    player.showTitle(Title.title(Component.text("RESPAWNED!", NamedTextColor.GREEN, TextDecoration.BOLD), Component.empty()));
+                    return;
+                }
+                player.showTitle(Title.title(
+                        Component.text("YOU DIED!", NamedTextColor.RED, TextDecoration.BOLD),
+                        Component.text("Respawning in " + seconds + "...", NamedTextColor.YELLOW),
+                        Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ZERO)));
+                seconds--;
+            }
+        }.runTaskTimer(plugin, 0L, 20L);
     }
 
-    public String getPlayerTeam(Player player) {
-        return playerTeams.get(player.getUniqueId());
-    }
-
-    public Location getTeamSpawn(String team) {
-        return teamSpawns.get(team);
-    }
-
-    public boolean isBedDestroyed(String team) {
-        return destroyedBeds.contains(team);
-    }
-
-    public void markBedDestroyed(String team) {
-        destroyedBeds.add(team);
-    }
-
-    public boolean isGameRunning() {
-        return gameRunning;
+    private void spawnIntoGame(Player player, GameTeam team) {
+        Location spawn = team.spawnLocation();
+        if (spawn != null) player.teleport(spawn);
+        player.setGameMode(GameMode.SURVIVAL);
+        AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHealth != null) player.setHealth(maxHealth.getValue());
+        player.setFoodLevel(20);
+        player.setSaturation(5f);
+        player.setFireTicks(0);
+        player.setFallDistance(0);
+        player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
+        PlayerKit.equip(player, team, getArmorTier(player), upgrades);
     }
 
     public StartResult forceStart() {
@@ -211,13 +315,10 @@ public class LobbyManager {
         if (lobbyPlayers.size() < MIN_PLAYERS) return StartResult.NOT_ENOUGH_PLAYERS;
 
         cancelCountdown();
-        assignTeamsAndTeleport();
+        startGame();
         return StartResult.STARTED;
     }
 
-    /* =========================
-       Game flow
-       ========================= */
     private void startCountdown() {
         countdownStarted = true;
 
@@ -234,7 +335,7 @@ public class LobbyManager {
 
                 if (seconds <= 0) {
                     cancelCountdown();
-                    assignTeamsAndTeleport();
+                    startGame();
                     return;
                 }
 
@@ -254,158 +355,188 @@ public class LobbyManager {
         countdownStarted = false;
     }
 
-    private void assignTeamsAndTeleport() {
-        // reset round state
+    private void clearRoundState() {
         teams.clear();
         playerTeams.clear();
         destroyedBeds.clear();
         eliminatedPlayers.clear();
+        respawningPlayers.clear();
+        armorTiers.clear();
+        upgrades.reset();
+    }
+
+    private void startGame() {
+        clearRoundState();
 
         List<Player> players = new ArrayList<>(lobbyPlayers);
         Collections.shuffle(players);
+        GameTeam[] order = GameTeam.values();
 
-        List<String> teamNames = new ArrayList<>(teamSpawns.keySet());
-        int idx = 0;
-
-        for (Player p : players) {
-            String team = teamNames.get(idx % teamNames.size());
-            playerTeams.put(p.getUniqueId(), team);
-            teams.computeIfAbsent(team, k -> new HashSet<>()).add(p.getUniqueId());
-
-            Location spawn = teamSpawns.get(team);
-            if (spawn != null) p.teleport(spawn);
-            p.sendMessage("You are on team " + team + "!");
-            p.setGameMode(GameMode.SURVIVAL);
-            idx++;
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i);
+            GameTeam team = order[i % order.length];
+            playerTeams.put(player.getUniqueId(), team);
+            teams.computeIfAbsent(team, k -> new HashSet<>()).add(player.getUniqueId());
         }
 
         gameRunning = true;
+
+        for (Player player : players) {
+            GameTeam team = getTeam(player);
+            player.getInventory().clear();
+            scoreboard.joinTeam(player, team);
+            spawnIntoGame(player, team);
+            player.sendMessage(Component.text("You are on team ", NamedTextColor.GRAY)
+                    .append(team.coloredName()).append(Component.text("!", NamedTextColor.GRAY)));
+        }
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (getTeam(online) == null) makeSpectator(online);
+        }
+
+        shopManager.spawnShopkeepers();
         setupOreSpawners();
-        startOreSpawning();
+        startGameTasks();
         Bukkit.getServer().broadcast(Component.text("Bedwars has begun!"));
     }
 
-    /** Beëindigt het potje: winnaar melden, map resetten en iedereen terug naar de lobby. */
-    public void endGame(String winner) {
+    public void endGame(GameTeam winner) {
         if (!gameRunning) return;
 
         cancelCountdown();
-        stopOreSpawning();
+        stopGameTasks();
         gameRunning = false;
 
         announceWinner(winner);
         mapResetter.reset();
+        shopManager.removeShopkeepers();
+        scoreboard.reset();
 
-        teams.clear();
-        playerTeams.clear();
-        destroyedBeds.clear();
-        eliminatedPlayers.clear();
+        clearRoundState();
         lobbyPlayers.clear();
 
-        org.bukkit.scoreboard.Team spectators =
-                Bukkit.getScoreboardManager().getMainScoreboard().getTeam("spectators");
-
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            if (p.isDead()) p.spigot().respawn();
-            if (spectators != null) spectators.removeEntry(p.getName());
-            p.getInventory().clear();
-            p.setHealth(p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
-            p.setFoodLevel(20);
-            p.setFireTicks(0);
-            p.teleport(p.getWorld().getSpawnLocation());
-            p.setGameMode(GameMode.ADVENTURE);
-            addPlayer(p); // start automatisch een nieuwe countdown bij genoeg spelers
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.isDead()) player.spigot().respawn();
+            player.closeInventory();
+            player.getInventory().clear();
+            AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
+            if (maxHealth != null) player.setHealth(maxHealth.getValue());
+            player.setFoodLevel(20);
+            player.setFireTicks(0);
+            player.teleport(player.getWorld().getSpawnLocation());
+            player.setGameMode(GameMode.ADVENTURE);
+            addPlayer(player);
         }
     }
 
-    /** Bij het uitschakelen van de plugin de map netjes terugzetten. */
     public void shutdown() {
         cancelCountdown();
-        stopOreSpawning();
+        stopGameTasks();
         mapResetter.reset();
+        shopManager.removeShopkeepers();
+        if (gameRunning) scoreboard.reset();
+        gameRunning = false;
     }
 
-    private void announceWinner(String winner) {
+    private void announceWinner(GameTeam winner) {
         Component message;
         Component title;
         if (winner == null) {
             message = Component.text("The game has ended without a winner.", NamedTextColor.GRAY);
             title = Component.text("Game over", NamedTextColor.GRAY);
         } else {
-            message = Component.text("GAME OVER > ", NamedTextColor.WHITE, net.kyori.adventure.text.format.TextDecoration.BOLD)
-                    .append(Component.text("Team " + winner + " has won the game!", NamedTextColor.GOLD));
-            title = Component.text("Team " + winner + " wins!", NamedTextColor.GOLD);
+            message = Component.text("GAME OVER > ", NamedTextColor.WHITE, TextDecoration.BOLD)
+                    .append(Component.text("Team " + winner.displayName() + " has won the game!", winner.color())
+                            .decoration(TextDecoration.BOLD, false));
+            title = Component.text("Team " + winner.displayName() + " wins!", winner.color());
         }
         Bukkit.getServer().broadcast(message);
-        Bukkit.getServer().showTitle(net.kyori.adventure.title.Title.title(title, Component.empty()));
+        Bukkit.getServer().showTitle(Title.title(title, Component.empty()));
     }
 
-    public void setupOreSpawners() {
-        ironGoldSpawners.clear();
+    private void updateScoreboard() {
+        if (!gameRunning) return;
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.empty());
+        for (GameTeam team : GameTeam.values()) {
+            if (!teams.containsKey(team)) continue;
+            Component status = isBedDestroyed(team)
+                    ? Component.text("✘", NamedTextColor.RED, TextDecoration.BOLD)
+                    : Component.text("✔", NamedTextColor.GREEN, TextDecoration.BOLD);
+            lines.add(Component.text(team.letter() + " ", team.color(), TextDecoration.BOLD)
+                    .append(Component.text(team.displayName() + ": ", NamedTextColor.WHITE).decoration(TextDecoration.BOLD, false))
+                    .append(status)
+                    .append(Component.text(" " + countAlive(team) + " alive", NamedTextColor.GRAY).decoration(TextDecoration.BOLD, false)));
+        }
+        lines.add(Component.text(" "));
+        scoreboard.setLines(lines);
+    }
+
+    private void setupOreSpawners() {
         diamondSpawners.clear();
         emeraldSpawners.clear();
 
-        World world = Bukkit.getWorld("world1");
+        World world = GameTeam.world();
+        if (world == null) return;
 
-        // Iron & Gold
-        ironGoldSpawners.add(new Location(world, 82, 65, 0));
-        ironGoldSpawners.add(new Location(world, 0, 65, 82));
-        ironGoldSpawners.add(new Location(world, -82, 65, 0));
-        ironGoldSpawners.add(new Location(world, 0, 65, -82));
-
-        // Diamond
         diamondSpawners.add(new Location(world, 31, 67, 29));
         diamondSpawners.add(new Location(world, -29, 67, 31));
         diamondSpawners.add(new Location(world, -31, 67, -29));
         diamondSpawners.add(new Location(world, 29, 67, -31));
 
-        // Emerald
         emeraldSpawners.add(new Location(world, 8, 71, 12));
         emeraldSpawners.add(new Location(world, -7, 71, -11));
     }
 
-    public void startOreSpawning() {
-        stopOreSpawning(); // nooit dubbele generator-taken
+    private void startGameTasks() {
+        stopGameTasks();
 
-        // Iron & Gold elke 5 seconds
-        generatorTasks.add(new BukkitRunnable() {
+        Map<GameTeam, Integer> forgeProgress = new EnumMap<>(GameTeam.class);
+        gameTasks.add(new BukkitRunnable() {
             @Override
             public void run() {
-                for (Location loc : ironGoldSpawners) {
-                    Location center = new Location(loc.getWorld(), loc.getX() + 0.5, loc.getY() + 1, loc.getZ() + 0.5);
-                    center.getWorld().dropItemNaturally(center, new ItemStack(Material.IRON_INGOT));
-                    center.getWorld().dropItemNaturally(center, new ItemStack(Material.GOLD_INGOT));
+                for (GameTeam team : GameTeam.values()) {
+                    int progress = forgeProgress.merge(team, (int) GENERATOR_STEP_TICKS, Integer::sum);
+                    if (progress < FORGE_INTERVAL_TICKS[upgrades.level(team, TeamUpgrades.Type.FORGE)]) continue;
+                    forgeProgress.put(team, 0);
+                    Location generator = team.generatorLocation();
+                    drop(generator, Material.IRON_INGOT);
+                    drop(generator, Material.GOLD_INGOT);
                 }
             }
-        }.runTaskTimer(plugin, 0L, 100L)); // 100 ticks = 5 seconds
+        }.runTaskTimer(plugin, 0L, GENERATOR_STEP_TICKS));
 
-        // Diamond every 15 seconds
-        generatorTasks.add(new BukkitRunnable() {
+        gameTasks.add(new BukkitRunnable() {
             @Override
             public void run() {
-                for (Location loc : diamondSpawners) {
-                    Location center = new Location(loc.getWorld(), loc.getX() + 0.5, loc.getY() + 1, loc.getZ() + 0.5);
-                    center.getWorld().dropItemNaturally(center, new ItemStack(Material.DIAMOND));
-                }
+                diamondSpawners.forEach(location -> drop(location, Material.DIAMOND));
             }
-        }.runTaskTimer(plugin, 0L, 300L)); // 300 ticks = 15 seconds
+        }.runTaskTimer(plugin, 0L, 300L));
 
-        // Emerald every 30 seconds
-        generatorTasks.add(new BukkitRunnable() {
+        gameTasks.add(new BukkitRunnable() {
             @Override
             public void run() {
-                for (Location loc : emeraldSpawners) {
-                    Location center = new Location(loc.getWorld(), loc.getX() + 0.5, loc.getY() + 1, loc.getZ() + 0.5);
-                    center.getWorld().dropItemNaturally(center, new ItemStack(Material.EMERALD));
-                }
+                emeraldSpawners.forEach(location -> drop(location, Material.EMERALD));
             }
-        }.runTaskTimer(plugin, 0L, 600L)); // 600 ticks = 30 seconds
+        }.runTaskTimer(plugin, 0L, 600L));
+
+        gameTasks.add(new BukkitRunnable() {
+            @Override
+            public void run() {
+                updateScoreboard();
+            }
+        }.runTaskTimer(plugin, 0L, 10L));
     }
 
-    public void stopOreSpawning() {
-        for (BukkitTask task : generatorTasks) {
+    private void drop(Location location, Material material) {
+        if (location == null || location.getWorld() == null) return;
+        Location center = location.clone().add(0.5, 1, 0.5);
+        center.getWorld().dropItemNaturally(center, new ItemStack(material));
+    }
+
+    private void stopGameTasks() {
+        for (BukkitTask task : gameTasks) {
             task.cancel();
         }
-        generatorTasks.clear();
+        gameTasks.clear();
     }
 }

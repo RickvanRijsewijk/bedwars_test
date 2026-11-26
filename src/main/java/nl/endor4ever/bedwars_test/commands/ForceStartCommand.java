@@ -15,7 +15,6 @@ public class ForceStartCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        // Only allow console, ops or those with permission
         if (sender instanceof Player) {
             Player p = (Player) sender;
             if (!p.isOp() && !p.hasPermission("bedwars.forcestart")) {

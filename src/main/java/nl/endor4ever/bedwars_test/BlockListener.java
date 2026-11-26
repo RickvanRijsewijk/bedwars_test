@@ -1,26 +1,68 @@
 package nl.endor4ever.bedwars_test;
 
+import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.type.Bed;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.TNTPrimed;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.inventory.ItemStack;
 
-/** Houdt alle blokveranderingen tijdens een potje bij voor de map-reset. */
 public class BlockListener implements Listener {
+    private static final int TNT_FUSE_TICKS = 50;
+
     private final LobbyManager lobbyManager;
 
     public BlockListener(LobbyManager lobbyManager) {
         this.lobbyManager = lobbyManager;
     }
 
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTntPlace(BlockPlaceEvent event) {
+        if (!lobbyManager.isGameRunning()) return;
+        Block block = event.getBlockPlaced();
+        if (block.getType() != Material.TNT) return;
+
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        ItemStack item = player.getInventory().getItem(event.getHand());
+        if (item.getType() == Material.TNT) {
+            item.setAmount(item.getAmount() - 1);
+            player.getInventory().setItem(event.getHand(), item.getAmount() > 0 ? item : null);
+        }
+
+        Location location = block.getLocation().add(0.5, 0, 0.5);
+        location.getWorld().spawn(location, TNTPrimed.class, tnt -> {
+            tnt.setSource(player);
+            tnt.setFuseTicks(TNT_FUSE_TICKS);
+        });
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onExplode(EntityExplodeEvent event) {
+        if (!lobbyManager.isGameRunning()) return;
+        MapResetter resetter = lobbyManager.getMapResetter();
+        event.blockList().removeIf(block -> !resetter.isPlaced(block));
+        event.setYield(0);
+        for (Block block : event.blockList()) {
+            resetter.recordOriginal(block.getState());
+            resetter.unmarkPlaced(block);
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
         if (!lobbyManager.isGameRunning()) return;
-        lobbyManager.getMapResetter().recordOriginal(event.getBlockReplacedState());
+        MapResetter resetter = lobbyManager.getMapResetter();
+        resetter.recordOriginal(event.getBlockReplacedState());
+        resetter.markPlaced(event.getBlockPlaced());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -29,8 +71,8 @@ public class BlockListener implements Listener {
         Block block = event.getBlock();
         MapResetter resetter = lobbyManager.getMapResetter();
         resetter.recordOriginal(block.getState());
+        resetter.unmarkPlaced(block);
 
-        // Een bed bestaat uit twee blokken; de andere helft verdwijnt zonder eigen event
         if (Tag.BEDS.isTagged(block.getType()) && block.getBlockData() instanceof Bed bed) {
             Block otherHalf = bed.getPart() == Bed.Part.HEAD
                     ? block.getRelative(bed.getFacing().getOppositeFace())
