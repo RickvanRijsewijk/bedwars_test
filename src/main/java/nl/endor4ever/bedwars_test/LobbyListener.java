@@ -1,11 +1,9 @@
 package nl.endor4ever.bedwars_test;
 
-import org.bukkit.GameMode;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.entity.Player;
 
 public class LobbyListener implements Listener {
     private final LobbyManager lobbyManager;
@@ -16,16 +14,11 @@ public class LobbyListener implements Listener {
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
-        Player player = event.getPlayer();
-        lobbyManager.addPlayer(player);
-        player.teleport(player.getWorld().getSpawnLocation());
-        player.setGameMode(GameMode.ADVENTURE);
-        player.sendMessage("Welcome to the Bedwars lobby!");
+        lobbyManager.handleJoin(event.getPlayer());
     }
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        Player player = event.getPlayer();
-        lobbyManager.removePlayer(player);
+        lobbyManager.handleQuit(event.getPlayer());
     }
 }

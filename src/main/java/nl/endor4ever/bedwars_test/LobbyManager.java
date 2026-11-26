@@ -1,17 +1,23 @@
 package nl.endor4ever.bedwars_test;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.*;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.*;
 
 public class LobbyManager {
+    public enum StartResult { STARTED, ALREADY_RUNNING, NOT_ENOUGH_PLAYERS }
+
+    private static final int MIN_PLAYERS = 2;
+
     private final Set<Player> lobbyPlayers = new HashSet<>();
-    private final Map<String, List<Player>> teams = new HashMap<>();
+    private final Map<String, Set<UUID>> teams = new HashMap<>();
     private final Map<String, Location> teamSpawns = new HashMap<>();
     private final Map<UUID, String> playerTeams = new HashMap<>();
     private final Set<String> destroyedBeds = new HashSet<>();
@@ -20,6 +26,8 @@ public class LobbyManager {
     private final List<Location> ironGoldSpawners = new ArrayList<>();
     private final List<Location> diamondSpawners = new ArrayList<>();
     private final List<Location> emeraldSpawners = new ArrayList<>();
+    private final List<BukkitTask> generatorTasks = new ArrayList<>();
+    private BukkitTask countdownTask;
 
     private boolean countdownStarted = false;
     private boolean gameRunning = false;
@@ -40,7 +48,7 @@ public class LobbyManager {
     public void addPlayer(Player player) {
         lobbyPlayers.add(player);
 
-        if (lobbyPlayers.size() >= 2 && !countdownStarted && !gameRunning) {
+        if (lobbyPlayers.size() >= MIN_PLAYERS && !countdownStarted && !gameRunning) {
             startCountdown();
         }
     }
@@ -48,11 +56,77 @@ public class LobbyManager {
     public void removePlayer(Player player) {
         lobbyPlayers.remove(player);
 
-        String team = playerTeams.remove(player.getUniqueId());
-        if (team != null) {
-            List<Player> list = teams.get(team);
-            if (list != null) list.remove(player);
+        // Tijdens een potje blijft de teamindeling (op UUID) bewaard, zodat de speler kan terugkomen.
+        if (!gameRunning) {
+            String team = playerTeams.remove(player.getUniqueId());
+            if (team != null) {
+                Set<UUID> members = teams.get(team);
+                if (members != null) members.remove(player.getUniqueId());
+            }
         }
+    }
+
+    /**
+     * Wordt aangeroepen als een speler joint. Buiten een potje gaat de speler de lobby in.
+     * Tijdens een potje: een speler die al in een team zat en wiens bed nog staat, doet weer mee;
+     * alle anderen worden spectator.
+     */
+    public void handleJoin(Player player) {
+        if (!gameRunning) {
+            addPlayer(player);
+            player.teleport(player.getWorld().getSpawnLocation());
+            player.setGameMode(GameMode.ADVENTURE);
+            player.sendMessage("Welcome to the Bedwars lobby!");
+            return;
+        }
+
+        String team = getPlayerTeam(player);
+        if (team != null && !isBedDestroyed(team)) {
+            Location spawn = teamSpawns.get(team);
+            if (spawn != null) player.teleport(spawn);
+            player.setGameMode(GameMode.SURVIVAL);
+            player.sendMessage("Welcome back! You are on team " + team + ".");
+            Bukkit.getServer().broadcast(Component.text(player.getName() + " rejoined the game.", NamedTextColor.GRAY));
+            return;
+        }
+
+        makeSpectator(player);
+        if (team != null) {
+            player.sendMessage("Your bed was destroyed while you were away. You are now a spectator.");
+        } else {
+            player.sendMessage("A game is in progress. You are spectating until it ends.");
+        }
+    }
+
+    /** Wordt aangeroepen als een speler de server verlaat. */
+    public void handleQuit(Player player) {
+        boolean wasInGame = gameRunning && getPlayerTeam(player) != null
+                && player.getGameMode() == GameMode.SURVIVAL;
+        removePlayer(player);
+
+        if (wasInGame) {
+            String team = getPlayerTeam(player);
+            String extra = isBedDestroyed(team) ? " and is eliminated." : ". They can rejoin while their bed stands.";
+            Bukkit.getServer().broadcast(Component.text(player.getName() + " left the game" + extra, NamedTextColor.GRAY));
+        }
+    }
+
+    public void makeSpectator(Player player) {
+        Location spectate = teamSpawns.values().stream().filter(Objects::nonNull).findFirst()
+                .map(l -> l.getWorld().getSpawnLocation()).orElse(player.getWorld().getSpawnLocation());
+        player.teleport(spectate);
+        player.setGameMode(GameMode.SPECTATOR);
+        setSpectatorCollision(player);
+    }
+
+    public void setSpectatorCollision(Player player) {
+        org.bukkit.scoreboard.Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
+        org.bukkit.scoreboard.Team team = scoreboard.getTeam("spectators");
+        if (team == null) {
+            team = scoreboard.registerNewTeam("spectators");
+            team.setOption(org.bukkit.scoreboard.Team.Option.COLLISION_RULE, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
+        }
+        team.addEntry(player.getName());
     }
 
     public String getPlayerTeam(Player player) {
@@ -75,13 +149,13 @@ public class LobbyManager {
         return gameRunning;
     }
 
-    public boolean forceStart() {
-        if (gameRunning) return false;
+    public StartResult forceStart() {
+        if (gameRunning) return StartResult.ALREADY_RUNNING;
+        if (lobbyPlayers.size() < MIN_PLAYERS) return StartResult.NOT_ENOUGH_PLAYERS;
 
-        countdownStarted = false;
-
+        cancelCountdown();
         assignTeamsAndTeleport();
-        return true;
+        return StartResult.STARTED;
     }
 
     /* =========================
@@ -90,21 +164,20 @@ public class LobbyManager {
     private void startCountdown() {
         countdownStarted = true;
 
-        new BukkitRunnable() {
+        countdownTask = new BukkitRunnable() {
             int seconds = 30;
 
             @Override
             public void run() {
                 if (lobbyPlayers.isEmpty()) {
-                    countdownStarted = false;
                     Bukkit.getServer().broadcast(Component.text("Not enough players. Countdown stopped."));
-                    cancel();
+                    cancelCountdown();
                     return;
                 }
 
                 if (seconds <= 0) {
+                    cancelCountdown();
                     assignTeamsAndTeleport();
-                    cancel();
                     return;
                 }
 
@@ -114,6 +187,14 @@ public class LobbyManager {
                 seconds--;
             }
         }.runTaskTimer(plugin, 0L, 20L);
+    }
+
+    private void cancelCountdown() {
+        if (countdownTask != null) {
+            countdownTask.cancel();
+            countdownTask = null;
+        }
+        countdownStarted = false;
     }
 
     private void assignTeamsAndTeleport() {
@@ -131,7 +212,7 @@ public class LobbyManager {
         for (Player p : players) {
             String team = teamNames.get(idx % teamNames.size());
             playerTeams.put(p.getUniqueId(), team);
-            teams.computeIfAbsent(team, k -> new ArrayList<>()).add(p);
+            teams.computeIfAbsent(team, k -> new HashSet<>()).add(p.getUniqueId());
 
             Location spawn = teamSpawns.get(team);
             if (spawn != null) p.teleport(spawn);
@@ -147,14 +228,19 @@ public class LobbyManager {
     }
 
     public void endGame() {
+        cancelCountdown();
+        stopOreSpawning();
         gameRunning = false;
-        countdownStarted = false;
         teams.clear();
         playerTeams.clear();
         destroyedBeds.clear();
     }
 
     public void setupOreSpawners() {
+        ironGoldSpawners.clear();
+        diamondSpawners.clear();
+        emeraldSpawners.clear();
+
         World world = Bukkit.getWorld("world1");
 
         // Iron & Gold
@@ -175,8 +261,10 @@ public class LobbyManager {
     }
 
     public void startOreSpawning() {
+        stopOreSpawning(); // nooit dubbele generator-taken
+
         // Iron & Gold elke 5 seconds
-        new BukkitRunnable() {
+        generatorTasks.add(new BukkitRunnable() {
             @Override
             public void run() {
                 for (Location loc : ironGoldSpawners) {
@@ -185,10 +273,10 @@ public class LobbyManager {
                     center.getWorld().dropItemNaturally(center, new ItemStack(Material.GOLD_INGOT));
                 }
             }
-        }.runTaskTimer(plugin, 0L, 100L); // 100 ticks = 5 seconds
+        }.runTaskTimer(plugin, 0L, 100L)); // 100 ticks = 5 seconds
 
         // Diamond every 15 seconds
-        new BukkitRunnable() {
+        generatorTasks.add(new BukkitRunnable() {
             @Override
             public void run() {
                 for (Location loc : diamondSpawners) {
@@ -196,10 +284,10 @@ public class LobbyManager {
                     center.getWorld().dropItemNaturally(center, new ItemStack(Material.DIAMOND));
                 }
             }
-        }.runTaskTimer(plugin, 0L, 300L); // 300 ticks = 15 seconds
+        }.runTaskTimer(plugin, 0L, 300L)); // 300 ticks = 15 seconds
 
         // Emerald every 30 seconds
-        new BukkitRunnable() {
+        generatorTasks.add(new BukkitRunnable() {
             @Override
             public void run() {
                 for (Location loc : emeraldSpawners) {
@@ -207,6 +295,13 @@ public class LobbyManager {
                     center.getWorld().dropItemNaturally(center, new ItemStack(Material.EMERALD));
                 }
             }
-        }.runTaskTimer(plugin, 0L, 600L); // 600 ticks = 30 seconds
+        }.runTaskTimer(plugin, 0L, 600L)); // 600 ticks = 30 seconds
+    }
+
+    public void stopOreSpawning() {
+        for (BukkitTask task : generatorTasks) {
+            task.cancel();
+        }
+        generatorTasks.clear();
     }
 }
