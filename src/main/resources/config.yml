@@ -9,10 +9,10 @@ config-version: 2
 
 # Spawnplek per team (de teamnamen moeten Red, Blue, Green of Yellow zijn i.v.m. de bedkleuren)
 teams:
-  Red:    { x: 0,   y: 66, z: -79 }
-  Blue:   { x: 0,   y: 66, z: 79 }
-  Green:  { x: 79,  y: 66, z: 0 }
-  Yellow: { x: -79, y: 66, z: 0 }
+  Red:    { x: 0,   y: 66, z: 79 }
+  Blue:   { x: 79,  y: 66, z: 0 }
+  Green:  { x: -79, y: 66, z: 0 }
+  Yellow: { x: 0,   y: 66, z: -79 }
 
 # Generators. "tiers": vanaf hoeveel seconden na de start (after) de generator
 # om de hoeveel seconden (interval) een item laat vallen.
@@ -43,7 +43,7 @@ generators:
 # Shop-villagers: worden bij de start van een potje gespawnd en na afloop weer weggehaald.
 # Laat je deze lijst leeg, dan krijgt elk team een shop op de standaardplek.
 shops:
-  - { x: 6,   y: 66, z: -79 }  # Red
-  - { x: 6,   y: 66, z: 79 }   # Blue
-  - { x: 79,  y: 66, z: 6 }    # Green
-  - { x: -79, y: 66, z: 6 }    # Yellow
+  - { x: 6,   y: 66, z: 79 }   # Red
+  - { x: 79,  y: 66, z: 6 }    # Blue
+  - { x: -79, y: 66, z: 6 }    # Green
+  - { x: 6,   y: 66, z: -79 }  # Yellow

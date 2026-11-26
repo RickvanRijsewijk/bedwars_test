@@ -1,5 +1,6 @@
 package nl.endor4ever.bedwars_test;
 
+import nl.endor4ever.bedwars_test.commands.EndGameCommand;
 import nl.endor4ever.bedwars_test.commands.FlyCommand;
 import nl.endor4ever.bedwars_test.commands.ForceStartCommand;
 import nl.endor4ever.bedwars_test.commands.OPSwordCommand;
@@ -32,7 +33,10 @@ public final class Bedwars_test extends JavaPlugin {
 
         getCommand("fly").setExecutor(new FlyCommand());
         getCommand("opsword").setExecutor(new OPSwordCommand());
-        getCommand("forcestart").setExecutor(new ForceStartCommand(lobbyManager));
+        ForceStartCommand forceStartCommand = new ForceStartCommand(lobbyManager);
+        getCommand("forcestart").setExecutor(forceStartCommand);
+        getCommand("forcestart").setTabCompleter(forceStartCommand);
+        getCommand("endgame").setExecutor(new EndGameCommand(lobbyManager));
 
         getServer().setDefaultGameMode(GameMode.ADVENTURE);
         getLogger().info("Bedwars_test has been enabled!");

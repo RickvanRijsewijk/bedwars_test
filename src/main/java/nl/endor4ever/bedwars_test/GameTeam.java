@@ -10,14 +10,15 @@ import org.bukkit.World;
 import org.bukkit.util.Vector;
 
 public enum GameTeam {
+    // Basissen volgen de bedden in de map: rood zuid (+z), blauw oost (+x), groen west (-x), geel noord (-z)
     RED("Red", NamedTextColor.RED, Color.RED, Material.RED_BED, Material.RED_WOOL,
-            new Vector(0, 66, -79), new Vector(0, 65, -82), new Vector(6, 66, -79)),
-    BLUE("Blue", NamedTextColor.BLUE, Color.BLUE, Material.LIGHT_BLUE_BED, Material.BLUE_WOOL,
             new Vector(0, 66, 79), new Vector(0, 65, 82), new Vector(6, 66, 79)),
-    GREEN("Green", NamedTextColor.GREEN, Color.LIME, Material.GREEN_BED, Material.LIME_WOOL,
+    BLUE("Blue", NamedTextColor.BLUE, Color.BLUE, Material.LIGHT_BLUE_BED, Material.BLUE_WOOL,
             new Vector(79, 66, 0), new Vector(82, 65, 0), new Vector(79, 66, 6)),
+    GREEN("Green", NamedTextColor.GREEN, Color.LIME, Material.LIME_BED, Material.LIME_WOOL,
+            new Vector(-79, 66, 0), new Vector(-82, 65, 0), new Vector(-79, 66, 6)),
     YELLOW("Yellow", NamedTextColor.YELLOW, Color.YELLOW, Material.YELLOW_BED, Material.YELLOW_WOOL,
-            new Vector(-79, 66, 0), new Vector(-82, 65, 0), new Vector(-79, 66, 6));
+            new Vector(0, 66, -79), new Vector(0, 65, -82), new Vector(6, 66, -79));
 
     private static String worldName = "world1";
 
