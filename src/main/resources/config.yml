@@ -5,6 +5,8 @@
 # Wereld waarin het spel gespeeld wordt
 world: world1
 
+config-version: 2
+
 # Spawnplek per team (de teamnamen moeten Red, Blue, Green of Yellow zijn i.v.m. de bedkleuren)
 teams:
   Red:    { x: 0,   y: 66, z: -79 }
