@@ -30,6 +30,7 @@ public final class Bedwars_test extends JavaPlugin {
         pluginManager.registerEvents(new BedListener(lobbyManager), this);
         pluginManager.registerEvents(new GameListener(lobbyManager), this);
         pluginManager.registerEvents(new BlockListener(lobbyManager), this);
+        pluginManager.registerEvents(new AdvancementListener(), this);
 
         getCommand("fly").setExecutor(new FlyCommand());
         getCommand("opsword").setExecutor(new OPSwordCommand());
