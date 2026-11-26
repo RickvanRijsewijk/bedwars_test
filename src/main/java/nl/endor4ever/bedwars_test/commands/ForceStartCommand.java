@@ -24,11 +24,10 @@ public class ForceStartCommand implements CommandExecutor {
             }
         }
 
-        boolean started = lobbyManager.forceStart();
-        if (started) {
-            sender.sendMessage("Game force-started.");
-        } else {
-            sender.sendMessage("A game is already running.");
+        switch (lobbyManager.forceStart()) {
+            case STARTED -> sender.sendMessage("Game force-started.");
+            case ALREADY_RUNNING -> sender.sendMessage("A game is already running.");
+            case NOT_ENOUGH_PLAYERS -> sender.sendMessage("You need at least 2 players to start a game.");
         }
         return true;
     }
