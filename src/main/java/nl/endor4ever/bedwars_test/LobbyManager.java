@@ -42,6 +42,7 @@ public class LobbyManager {
     private final Plugin plugin;
     private final Set<Player> lobbyPlayers = new HashSet<>();
     private final Map<GameTeam, Set<UUID>> teams = new EnumMap<>(GameTeam.class);
+    private final Map<GameTeam, Location> teamSpawns = new EnumMap<>(GameTeam.class);
     private final Map<UUID, GameTeam> playerTeams = new ConcurrentHashMap<>();
     private final Set<GameTeam> destroyedBeds = EnumSet.noneOf(GameTeam.class);
     private final Set<UUID> eliminatedPlayers = new HashSet<>();
@@ -52,17 +53,25 @@ public class LobbyManager {
     private final GameScoreboard scoreboard = new GameScoreboard();
     private final ShopManager shopManager;
 
-    private final List<Location> diamondSpawners = new ArrayList<>();
-    private final List<Location> emeraldSpawners = new ArrayList<>();
+    private final GeneratorManager generatorManager;
     private final List<BukkitTask> gameTasks = new ArrayList<>();
     private BukkitTask countdownTask;
 
     private boolean countdownStarted = false;
     private volatile boolean gameRunning = false;
 
-    public LobbyManager(Plugin plugin) {
+    public LobbyManager(Plugin plugin, GameConfig config) {
         this.plugin = plugin;
-        this.shopManager = new ShopManager(plugin);
+
+        // Wereld, team-spawns, generators en shop-plekken komen uit config.yml
+        GameTeam.useWorld(config.getWorldName());
+        config.getTeamSpawns().forEach((name, location) -> {
+            GameTeam team = GameTeam.byName(name);
+            if (team != null) teamSpawns.put(team, location);
+            else plugin.getLogger().warning("Unknown team '" + name + "' in config.yml (use Red, Blue, Green or Yellow)");
+        });
+        this.generatorManager = new GeneratorManager(plugin, config.getGenerators());
+        this.shopManager = new ShopManager(plugin, config.getShops());
     }
 
     public Plugin getPlugin() {
@@ -83,6 +92,13 @@ public class LobbyManager {
 
     public boolean isGameRunning() {
         return gameRunning;
+    }
+
+    /** Spawnplek van een team: uit config.yml (midden op het blok), anders de standaardplek van het team. */
+    public Location spawnLocation(GameTeam team) {
+        Location configured = teamSpawns.get(team);
+        if (configured == null || configured.getWorld() == null) return team.spawnLocation();
+        return configured.clone().add(0.5, 0, 0.5);
     }
 
     public void addPlayer(Player player) {
@@ -297,7 +313,7 @@ public class LobbyManager {
     }
 
     private void spawnIntoGame(Player player, GameTeam team) {
-        Location spawn = team.spawnLocation();
+        Location spawn = spawnLocation(team);
         if (spawn != null) player.teleport(spawn);
         player.setGameMode(GameMode.SURVIVAL);
         AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
@@ -394,7 +410,6 @@ public class LobbyManager {
         }
 
         shopManager.spawnShopkeepers();
-        setupOreSpawners();
         startGameTasks();
         Bukkit.getServer().broadcast(Component.text("Bedwars has begun!"));
     }
@@ -471,24 +486,11 @@ public class LobbyManager {
         scoreboard.setLines(lines);
     }
 
-    private void setupOreSpawners() {
-        diamondSpawners.clear();
-        emeraldSpawners.clear();
-
-        World world = GameTeam.world();
-        if (world == null) return;
-
-        diamondSpawners.add(new Location(world, 31, 67, 29));
-        diamondSpawners.add(new Location(world, -29, 67, 31));
-        diamondSpawners.add(new Location(world, -31, 67, -29));
-        diamondSpawners.add(new Location(world, 29, 67, -31));
-
-        emeraldSpawners.add(new Location(world, 8, 71, 12));
-        emeraldSpawners.add(new Location(world, -7, 71, -11));
-    }
-
     private void startGameTasks() {
         stopGameTasks();
+
+        // Diamond en emerald (met tiers) komen uit config.yml; ijzer en goud uit de team-forge hieronder
+        generatorManager.start();
 
         Map<GameTeam, Integer> forgeProgress = new EnumMap<>(GameTeam.class);
         gameTasks.add(new BukkitRunnable() {
@@ -508,20 +510,6 @@ public class LobbyManager {
         gameTasks.add(new BukkitRunnable() {
             @Override
             public void run() {
-                diamondSpawners.forEach(location -> drop(location, Material.DIAMOND));
-            }
-        }.runTaskTimer(plugin, 0L, 300L));
-
-        gameTasks.add(new BukkitRunnable() {
-            @Override
-            public void run() {
-                emeraldSpawners.forEach(location -> drop(location, Material.EMERALD));
-            }
-        }.runTaskTimer(plugin, 0L, 600L));
-
-        gameTasks.add(new BukkitRunnable() {
-            @Override
-            public void run() {
                 updateScoreboard();
             }
         }.runTaskTimer(plugin, 0L, 10L));
@@ -534,6 +522,7 @@ public class LobbyManager {
     }
 
     private void stopGameTasks() {
+        generatorManager.stop();
         for (BukkitTask task : gameTasks) {
             task.cancel();
         }

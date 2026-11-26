@@ -1,5 +1,7 @@
 package nl.endor4ever.bedwars_test;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Tag;
@@ -15,6 +17,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.inventory.ItemStack;
 
+/** Blokbescherming tijdens een potje, TNT en het bijhouden van blokveranderingen voor de map-reset. */
 public class BlockListener implements Listener {
     private static final int TNT_FUSE_TICKS = 50;
 
@@ -22,6 +25,19 @@ public class BlockListener implements Listener {
 
     public BlockListener(LobbyManager lobbyManager) {
         this.lobbyManager = lobbyManager;
+    }
+
+    /** Tijdens een potje mogen spelers alleen blokken breken die door spelers geplaatst zijn (en bedden). */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBreakProtect(BlockBreakEvent event) {
+        if (!lobbyManager.isGameRunning()) return;
+        Block block = event.getBlock();
+        if (Tag.BEDS.isTagged(block.getType())) return; // bedden regelt de BedListener
+
+        if (!lobbyManager.getMapResetter().isPlacedByPlayer(block)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(Component.text("You can only break blocks placed by players!", NamedTextColor.RED));
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -49,7 +65,7 @@ public class BlockListener implements Listener {
     public void onExplode(EntityExplodeEvent event) {
         if (!lobbyManager.isGameRunning()) return;
         MapResetter resetter = lobbyManager.getMapResetter();
-        event.blockList().removeIf(block -> !resetter.isPlaced(block));
+        event.blockList().removeIf(block -> !resetter.isPlacedByPlayer(block));
         event.setYield(0);
         for (Block block : event.blockList()) {
             resetter.recordOriginal(block.getState());

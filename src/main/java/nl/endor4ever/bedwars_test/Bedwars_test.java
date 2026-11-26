@@ -13,7 +13,8 @@ public final class Bedwars_test extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        lobbyManager = new LobbyManager(this);
+        GameConfig gameConfig = new GameConfig(this);
+        lobbyManager = new LobbyManager(this, gameConfig);
         lobbyManager.getShopManager().removeShopkeepers();
 
         PluginManager pluginManager = getServer().getPluginManager();

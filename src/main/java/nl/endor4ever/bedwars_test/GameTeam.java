@@ -19,7 +19,7 @@ public enum GameTeam {
     YELLOW("Yellow", NamedTextColor.YELLOW, Color.YELLOW, Material.YELLOW_BED, Material.YELLOW_WOOL,
             new Vector(-79, 66, 0), new Vector(-82, 65, 0), new Vector(-79, 66, 6));
 
-    public static final String WORLD_NAME = "world1";
+    private static String worldName = "world1";
 
     private final String displayName;
     private final NamedTextColor color;
@@ -80,8 +80,20 @@ public enum GameTeam {
         return location == null ? null : location.add(0.5, 0, 0.5);
     }
 
+    /** Stelt de spelwereld in (uit config.yml). */
+    public static void useWorld(String name) {
+        worldName = name;
+    }
+
     public static World world() {
-        return Bukkit.getWorld(WORLD_NAME);
+        return Bukkit.getWorld(worldName);
+    }
+
+    public static GameTeam byName(String name) {
+        for (GameTeam team : values()) {
+            if (team.displayName.equalsIgnoreCase(name)) return team;
+        }
+        return null;
     }
 
     public static GameTeam byBed(Material material) {

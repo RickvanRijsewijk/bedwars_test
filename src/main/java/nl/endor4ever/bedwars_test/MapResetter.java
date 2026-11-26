@@ -11,6 +11,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Onthoudt hoe elk blok eruitzag vóórdat het tijdens een potje voor het eerst veranderde
+ * (geplaatst of gebroken), zodat de map na het potje teruggezet kan worden.
+ * Houdt ook bij welke blokken door spelers geplaatst zijn (alleen die mogen gebroken worden).
+ */
 public class MapResetter {
     private final Map<Location, BlockState> originalStates = new LinkedHashMap<>();
     private final Set<Location> placedBlocks = new HashSet<>();
@@ -27,10 +32,11 @@ public class MapResetter {
         placedBlocks.remove(block.getLocation());
     }
 
-    public boolean isPlaced(Block block) {
+    public boolean isPlacedByPlayer(Block block) {
         return placedBlocks.contains(block.getLocation());
     }
 
+    /** Zet alle veranderde blokken terug (geplaatste blokken worden weer lucht, bedden komen terug). */
     public void reset() {
         Set<World> worlds = new HashSet<>();
         for (BlockState state : originalStates.values()) {

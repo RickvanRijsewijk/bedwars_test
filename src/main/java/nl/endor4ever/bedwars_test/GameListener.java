@@ -110,7 +110,7 @@ public class GameListener implements Listener {
         GameTeam team = lobbyManager.getTeam(player);
         if (team == null || !lobbyManager.isGameRunning()) return;
 
-        Location spawn = team.spawnLocation();
+        Location spawn = lobbyManager.spawnLocation(team);
         if (spawn != null && !lobbyManager.isEliminated(player)) {
             event.setRespawnLocation(spawn.clone().add(0, 10, 0));
         } else {
