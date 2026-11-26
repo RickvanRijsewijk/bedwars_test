@@ -21,6 +21,8 @@ public class LobbyManager {
     private final Map<String, Location> teamSpawns = new HashMap<>();
     private final Map<UUID, String> playerTeams = new HashMap<>();
     private final Set<String> destroyedBeds = new HashSet<>();
+    private final Set<UUID> eliminatedPlayers = new HashSet<>();
+    private final MapResetter mapResetter = new MapResetter();
     private final Plugin plugin;
 
     private final List<Location> ironGoldSpawners = new ArrayList<>();
@@ -81,7 +83,7 @@ public class LobbyManager {
         }
 
         String team = getPlayerTeam(player);
-        if (team != null && !isBedDestroyed(team)) {
+        if (team != null && !isBedDestroyed(team) && !isEliminated(player)) {
             Location spawn = teamSpawns.get(team);
             if (spawn != null) player.teleport(spawn);
             player.setGameMode(GameMode.SURVIVAL);
@@ -109,6 +111,61 @@ public class LobbyManager {
             String extra = isBedDestroyed(team) ? " and is eliminated." : ". They can rejoin while their bed stands.";
             Bukkit.getServer().broadcast(Component.text(player.getName() + " left the game" + extra, NamedTextColor.GRAY));
         }
+
+        // Tijdens het quit-event is de speler nog online, dus pas een tick later controleren
+        scheduleWinCheck();
+    }
+
+    /* =========================
+       Eliminatie en win-conditie
+       ========================= */
+    public void eliminate(Player player) {
+        eliminatedPlayers.add(player.getUniqueId());
+    }
+
+    public boolean isEliminated(Player player) {
+        return eliminatedPlayers.contains(player.getUniqueId());
+    }
+
+    /** Een speler leeft als hij online is, in survival speelt en niet definitief dood is. */
+    private boolean isAlive(UUID uuid) {
+        Player p = Bukkit.getPlayer(uuid);
+        return p != null && p.isOnline() && p.getGameMode() == GameMode.SURVIVAL
+                && !eliminatedPlayers.contains(uuid);
+    }
+
+    /** Een team is pas uit als het geen bed meer heeft én geen levende spelers. */
+    private boolean isTeamAlive(String team) {
+        if (!isBedDestroyed(team)) return true;
+        return teams.getOrDefault(team, Set.of()).stream().anyMatch(this::isAlive);
+    }
+
+    /**
+     * Controleert de win-conditie een tick later, zodat het lopende event (bed breken,
+     * respawnen, leaven) eerst helemaal afgehandeld is.
+     */
+    public void scheduleWinCheck() {
+        if (gameRunning) Bukkit.getScheduler().runTask(plugin, this::checkWinCondition);
+    }
+
+    /** Beëindigt het potje als er nog maar één team over is (of niemand meer meespeelt). */
+    public void checkWinCondition() {
+        if (!gameRunning) return;
+
+        boolean anyoneOnline = playerTeams.keySet().stream().anyMatch(this::isAlive);
+        if (!anyoneOnline) {
+            endGame(null);
+            return;
+        }
+
+        List<String> aliveTeams = teams.keySet().stream().filter(this::isTeamAlive).toList();
+        if (aliveTeams.size() <= 1) {
+            endGame(aliveTeams.isEmpty() ? null : aliveTeams.get(0));
+        }
+    }
+
+    public MapResetter getMapResetter() {
+        return mapResetter;
     }
 
     public void makeSpectator(Player player) {
@@ -169,7 +226,7 @@ public class LobbyManager {
 
             @Override
             public void run() {
-                if (lobbyPlayers.isEmpty()) {
+                if (lobbyPlayers.size() < MIN_PLAYERS) {
                     Bukkit.getServer().broadcast(Component.text("Not enough players. Countdown stopped."));
                     cancelCountdown();
                     return;
@@ -202,6 +259,7 @@ public class LobbyManager {
         teams.clear();
         playerTeams.clear();
         destroyedBeds.clear();
+        eliminatedPlayers.clear();
 
         List<Player> players = new ArrayList<>(lobbyPlayers);
         Collections.shuffle(players);
@@ -227,13 +285,59 @@ public class LobbyManager {
         Bukkit.getServer().broadcast(Component.text("Bedwars has begun!"));
     }
 
-    public void endGame() {
+    /** Beëindigt het potje: winnaar melden, map resetten en iedereen terug naar de lobby. */
+    public void endGame(String winner) {
+        if (!gameRunning) return;
+
         cancelCountdown();
         stopOreSpawning();
         gameRunning = false;
+
+        announceWinner(winner);
+        mapResetter.reset();
+
         teams.clear();
         playerTeams.clear();
         destroyedBeds.clear();
+        eliminatedPlayers.clear();
+        lobbyPlayers.clear();
+
+        org.bukkit.scoreboard.Team spectators =
+                Bukkit.getScoreboardManager().getMainScoreboard().getTeam("spectators");
+
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.isDead()) p.spigot().respawn();
+            if (spectators != null) spectators.removeEntry(p.getName());
+            p.getInventory().clear();
+            p.setHealth(p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
+            p.setFoodLevel(20);
+            p.setFireTicks(0);
+            p.teleport(p.getWorld().getSpawnLocation());
+            p.setGameMode(GameMode.ADVENTURE);
+            addPlayer(p); // start automatisch een nieuwe countdown bij genoeg spelers
+        }
+    }
+
+    /** Bij het uitschakelen van de plugin de map netjes terugzetten. */
+    public void shutdown() {
+        cancelCountdown();
+        stopOreSpawning();
+        mapResetter.reset();
+    }
+
+    private void announceWinner(String winner) {
+        Component message;
+        Component title;
+        if (winner == null) {
+            message = Component.text("The game has ended without a winner.", NamedTextColor.GRAY);
+            title = Component.text("Game over", NamedTextColor.GRAY);
+        } else {
+            message = Component.text("GAME OVER > ", NamedTextColor.WHITE, net.kyori.adventure.text.format.TextDecoration.BOLD)
+                    .append(Component.text("Team " + winner + " has won the game!", NamedTextColor.GOLD));
+            title = Component.text("Team " + winner + " wins!", NamedTextColor.GOLD);
+        }
+        Bukkit.getServer().broadcast(message);
+        Bukkit.getServer().showTitle(net.kyori.adventure.title.Title.title(title, Component.empty()));
     }
 
     public void setupOreSpawners() {

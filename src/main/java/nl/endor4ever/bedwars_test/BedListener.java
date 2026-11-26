@@ -56,6 +56,9 @@ public class BedListener implements Listener {
                     .append(Component.text(event.getPlayer().getName(), NamedTextColor.YELLOW));
 
             Bukkit.getServer().broadcast(message);
+
+            // Een team zonder levende spelers is nu meteen uit
+            lobbyManager.scheduleWinCheck();
         }
     }
 }

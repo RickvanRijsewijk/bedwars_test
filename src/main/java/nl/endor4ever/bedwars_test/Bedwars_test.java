@@ -6,11 +6,12 @@ import nl.endor4ever.bedwars_test.commands.OPSwordCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class Bedwars_test extends JavaPlugin {
+    private LobbyManager lobbyManager;
 
     @Override
     public void onEnable() {
         // Plugin startup logic
-        LobbyManager lobbyManager = new LobbyManager(this);
+        lobbyManager = new LobbyManager(this);
 
         // This line registers your shop listener
         getServer().getPluginManager().registerEvents(new shop(this), this);
@@ -18,6 +19,7 @@ public final class Bedwars_test extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new LobbyListener(lobbyManager), this);
         getServer().getPluginManager().registerEvents(new BedListener(lobbyManager), this);
         getServer().getPluginManager().registerEvents(new GameListener(lobbyManager), this);
+        getServer().getPluginManager().registerEvents(new BlockListener(lobbyManager), this);
         getLogger().info("Bedwars_test has been enabled!");
         getCommand("fly").setExecutor(new FlyCommand());
         getCommand("opsword").setExecutor(new OPSwordCommand());
@@ -28,6 +30,7 @@ public final class Bedwars_test extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        // Plugin shutdown logic
+        // Plugin shutdown logic: map terugzetten als er nog een potje bezig was
+        if (lobbyManager != null) lobbyManager.shutdown();
     }
 }
