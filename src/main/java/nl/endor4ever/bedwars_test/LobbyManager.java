@@ -58,6 +58,9 @@ public class LobbyManager {
     private BukkitTask countdownTask;
 
     private boolean countdownStarted = false;
+    /** Testmodus (/forcestart solo): het potje eindigt niet vanzelf als er maar één team over is. */
+    private boolean testMode = false;
+    private GameTeam testTeam;
     private volatile boolean gameRunning = false;
 
     public LobbyManager(Plugin plugin, GameConfig config) {
@@ -253,6 +256,9 @@ public class LobbyManager {
             return;
         }
 
+        // In de testmodus speelt maar één team; het potje stopt via /endgame of als niemand meer leeft
+        if (testMode) return;
+
         List<GameTeam> aliveTeams = teams.keySet().stream().filter(this::isTeamAlive).toList();
         if (aliveTeams.size() <= 1) {
             endGame(aliveTeams.isEmpty() ? null : aliveTeams.get(0));
@@ -335,6 +341,35 @@ public class LobbyManager {
         return StartResult.STARTED;
     }
 
+    /**
+     * Start een testpotje dat ook met 1 speler werkt (alleen voor ontwikkelaars).
+     * Met {@code team} kies je in welk team de spelers komen, zodat je ook de bedden van
+     * andere teams kunt slopen. Het potje eindigt met /endgame of als niemand meer leeft.
+     */
+    public StartResult forceStartTest(GameTeam team) {
+        if (gameRunning) return StartResult.ALREADY_RUNNING;
+        if (lobbyPlayers.isEmpty()) return StartResult.NOT_ENOUGH_PLAYERS;
+
+        cancelCountdown();
+        testMode = true;
+        testTeam = team;
+        startGame();
+        Bukkit.getServer().broadcast(Component.text("TEST MODE: the game won't end by itself. Use /endgame to stop it.",
+                NamedTextColor.LIGHT_PURPLE));
+        return StartResult.STARTED;
+    }
+
+    /** Beëindigt het lopende potje zonder winnaar (/endgame). */
+    public boolean forceEnd() {
+        if (!gameRunning) return false;
+        endGame(null);
+        return true;
+    }
+
+    public boolean isTestMode() {
+        return testMode;
+    }
+
     private void startCountdown() {
         countdownStarted = true;
 
@@ -390,7 +425,7 @@ public class LobbyManager {
 
         for (int i = 0; i < players.size(); i++) {
             Player player = players.get(i);
-            GameTeam team = order[i % order.length];
+            GameTeam team = testMode && testTeam != null ? testTeam : order[i % order.length];
             playerTeams.put(player.getUniqueId(), team);
             teams.computeIfAbsent(team, k -> new HashSet<>()).add(player.getUniqueId());
         }
@@ -420,6 +455,8 @@ public class LobbyManager {
         cancelCountdown();
         stopGameTasks();
         gameRunning = false;
+        testMode = false;
+        testTeam = null;
 
         announceWinner(winner);
         mapResetter.reset();

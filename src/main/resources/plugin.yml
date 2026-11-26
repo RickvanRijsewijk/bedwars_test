@@ -17,7 +17,12 @@ commands:
     permission: bedwars_test.opsword
     permission-message: You do not have permission to use this command.
   forcestart:
-    description: Force start the bedwars game
-    usage: /forcestart
+    description: Force start the bedwars game (solo = test mode for 1 player)
+    usage: /forcestart [solo [team]]
     permission: bedwars.forcestart
+    permission-message: You do not have permission to use this command.
+  endgame:
+    description: End the running bedwars game without a winner [Developers only]
+    usage: /endgame
+    permission: bedwars.endgame
     permission-message: You do not have permission to use this command.
