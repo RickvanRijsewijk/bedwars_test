@@ -1,9 +1,6 @@
 package nl.endor4ever.bedwars_test;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.Tag;
@@ -33,7 +30,7 @@ public class BedListener implements Listener {
 
         if (team != null && team == lobbyManager.getTeam(breaker)) {
             event.setCancelled(true);
-            breaker.sendMessage(Component.text("You can't break your own bed!", NamedTextColor.RED));
+            breaker.sendMessage(Messages.error("You can't break your own bed!"));
             return;
         }
 
@@ -42,16 +39,13 @@ public class BedListener implements Listener {
 
         lobbyManager.markBedDestroyed(team);
 
-        Component message = Component.text("BED DESTRUCTION > ", NamedTextColor.WHITE, TextDecoration.BOLD)
-                .append(Component.text(team.displayName() + " Bed", team.color()).decoration(TextDecoration.BOLD, false))
-                .append(Component.text(" was destroyed by ", NamedTextColor.GRAY).decoration(TextDecoration.BOLD, false))
-                .append(lobbyManager.coloredName(breaker).decoration(TextDecoration.BOLD, false));
-        Bukkit.getServer().broadcast(message);
+        Bukkit.getServer().broadcast(Messages.announce("BED DESTRUCTION", Messages.info(
+                Component.text(team.displayName() + " Bed", team.color()),
+                " was destroyed by ", lobbyManager.coloredName(breaker), "!")));
 
         for (Player member : lobbyManager.getOnlineMembers(team)) {
-            member.showTitle(Title.title(
-                    Component.text("BED DESTROYED!", NamedTextColor.RED, TextDecoration.BOLD),
-                    Component.text("You will no longer respawn!", NamedTextColor.GRAY)));
+            member.showTitle(Messages.title("BED DESTROYED!", Messages.ERROR,
+                    Messages.info("You will no longer respawn!")));
             member.playSound(member.getLocation(), Sound.ENTITY_WITHER_DEATH, 1f, 1f);
         }
 

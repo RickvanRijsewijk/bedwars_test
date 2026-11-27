@@ -1,0 +1,49 @@
+# Bedwars configuratie
+# Locaties: x, y, z en optioneel yaw, pitch en world (standaard de "world" hieronder).
+# Het zijn blokcoördinaten: spelers, villagers en drops komen midden op het blok.
+
+# Wereld waarin het spel gespeeld wordt
+world: world1
+
+config-version: 2
+
+# Spawnplek per team (de teamnamen moeten Red, Blue, Green of Yellow zijn i.v.m. de bedkleuren)
+teams:
+  Red:    { x: 0,   y: 66, z: 79 }
+  Blue:   { x: 79,  y: 66, z: 0 }
+  Green:  { x: -79, y: 66, z: 0 }
+  Yellow: { x: 0,   y: 66, z: -79 }
+
+# Generators. "tiers": vanaf hoeveel seconden na de start (after) de generator
+# om de hoeveel seconden (interval) een item laat vallen.
+# IJzer en goud staan hier niet bij: die komen uit de forge van elk team (GameTeam),
+# die sneller wordt met de Forge-upgrade uit de shop. Zet ze hier dus niet ook neer.
+generators:
+  diamond:
+    drops: [DIAMOND]
+    tiers:
+      - { after: 0,   interval: 15 }
+      - { after: 300, interval: 10 }
+      - { after: 600, interval: 6 }
+    locations:
+      - { x: 31,  y: 67, z: 29 }
+      - { x: -29, y: 67, z: 31 }
+      - { x: -31, y: 67, z: -29 }
+      - { x: 29,  y: 67, z: -31 }
+  emerald:
+    drops: [EMERALD]
+    tiers:
+      - { after: 0,   interval: 30 }
+      - { after: 360, interval: 20 }
+      - { after: 720, interval: 12 }
+    locations:
+      - { x: 8,  y: 71, z: 12 }
+      - { x: -7, y: 71, z: -11 }
+
+# Shop-villagers: worden bij de start van een potje gespawnd en na afloop weer weggehaald.
+# Laat je deze lijst leeg, dan krijgt elk team een shop op de standaardplek.
+shops:
+  - { x: 6,   y: 66, z: 79 }   # Red
+  - { x: 79,  y: 66, z: 6 }    # Blue
+  - { x: -79, y: 66, z: 6 }    # Green
+  - { x: 6,   y: 66, z: -79 }  # Yellow

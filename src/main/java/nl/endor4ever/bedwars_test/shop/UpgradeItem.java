@@ -2,17 +2,16 @@ package nl.endor4ever.bedwars_test.shop;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import nl.endor4ever.bedwars_test.Messages;
 import nl.endor4ever.bedwars_test.TeamUpgrades;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
 public record UpgradeItem(TeamUpgrades.Type type) implements ShopItem {
-    private static final String[] NUMERALS = {"I", "II", "III", "IV", "V"};
-
     @Override
     public Component name(ShopContext context) {
         int level = currentLevel(context);
-        String suffix = level >= type.maxLevel() ? " (max)" : " " + NUMERALS[level];
+        String suffix = level >= type.maxLevel() ? " (max)" : " " + Messages.roman(level + 1);
         return Component.text(type.displayName() + suffix, NamedTextColor.AQUA);
     }
 

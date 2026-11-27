@@ -3,6 +3,7 @@ package nl.endor4ever.bedwars_test.shop;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import nl.endor4ever.bedwars_test.Messages;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -63,16 +64,14 @@ public class ShopMenu implements InventoryHolder {
 
         Offer offer = item.offer(context);
         if (offer == null) {
-            player.sendMessage(Component.text("You already have this!", NamedTextColor.RED));
+            player.sendMessage(Messages.error("You already have this!"));
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
 
         int missing = offer.price() - offer.owned(player);
         if (missing > 0) {
-            player.sendMessage(Component.text("You need ", NamedTextColor.RED)
-                    .append(offer.describe(missing))
-                    .append(Component.text(" more!", NamedTextColor.RED)));
+            player.sendMessage(Messages.error("You need ").append(offer.describe(missing)).append(Messages.error(" more!")));
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
@@ -80,7 +79,7 @@ public class ShopMenu implements InventoryHolder {
         Component name = item.name(context);
         offer.take(player);
         item.deliver(context);
-        player.sendMessage(Component.text("You purchased ", NamedTextColor.GREEN).append(name));
+        player.sendMessage(Messages.success("You purchased ").append(name).append(Messages.success("!")));
         player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1f);
         render();
     }

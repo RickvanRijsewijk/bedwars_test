@@ -1,6 +1,7 @@
 package nl.endor4ever.bedwars_test.commands;
 
 import nl.endor4ever.bedwars_test.LobbyManager;
+import nl.endor4ever.bedwars_test.Messages;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -16,9 +17,9 @@ public class EndGameCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (lobbyManager.forceEnd()) {
-            sender.sendMessage("Game ended.");
+            sender.sendMessage(Messages.success("Game ended."));
         } else {
-            sender.sendMessage("There is no game running.");
+            sender.sendMessage(Messages.error("There is no game running."));
         }
         return true;
     }
