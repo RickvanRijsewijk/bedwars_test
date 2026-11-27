@@ -40,7 +40,8 @@ public class ForceStartCommand implements CommandExecutor, TabCompleter {
             if (args.length > 1) {
                 team = GameTeam.byName(args[1]);
                 if (team == null) {
-                    sender.sendMessage(Messages.error("Unknown team '" + args[1] + "'. Use Red, Blue, Green or Yellow."));
+                    sender.sendMessage(Messages.error("Unknown team '" + args[1]
+                            + "'. Use Red, Blue, Green or Yellow."));
                     return true;
                 }
             }

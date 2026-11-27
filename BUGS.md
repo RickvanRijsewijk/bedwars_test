@@ -1,10 +1,9 @@
 # Gevonden bugs
 
 Elke bug staat in de vorm van een GitHub Issue: **wat je deed**, **wat er gebeurde** en **wat je verwachtte**.
-Kopieer een blok naar een nieuw Issue op GitHub (titel = de kop, de rest = de beschrijving).
+Elk blok kan zo als Issue op GitHub gezet worden (titel = de kop, de rest = de beschrijving).
 
-Deze bugs zijn gevonden door de code door te lezen (stand van 27-11-2026, versie 1.1).
-**Speel elke bug eerst zelf na op de testserver** voordat je het Issue aanmaakt, en vul aan wat je ziet.
+Bug 1 t/m 9 zijn gevonden bij het nalopen van de code, bug 10 bij het testen (zie het testverslag). Stand van 27-11-2026, versie 1.1.
 
 Ernst: 🔴 hoog · 🟠 middel · 🟡 laag
 
@@ -19,6 +18,7 @@ Ernst: 🔴 hoog · 🟠 middel · 🟡 laag
 | 7  | Iedereen spawnt met zijn gezicht naar het zuiden | 🟡 |
 | 8  | Na `/reload` staat niemand in de lobby | 🟡 |
 | 9  | Permissie `bedwars_test.opsword` werkt niet | 🟡 |
+| 10 | Bij een val in de void staat er "died" in plaats van "fell into the void" | 🟡 |
 
 ---
 
@@ -173,3 +173,23 @@ Dat de permissie genoeg is, net als bij `/forcestart`.
 
 **Waar in de code**
 `OPSwordCommand.java` regel 25 kijkt alleen naar `isOp()` en negeert de permissie uit `plugin.yml`.
+
+---
+
+## 10. 🟡 Bij een val in de void staat er "died" in plaats van "fell into the void"
+
+**Wat ik deed**
+1. Een potje met 3 spelers gestart (`/forcestart`)
+2. Het bed van een ander team gesloopt
+3. Een speler van dat team van de map laten vallen (onder y 40)
+
+**Wat er gebeurde**
+In de chat kwam "TestB died. FINAL KILL!". Het uitschakelen zelf werkte wel (titel, spectator, lege inventory).
+
+**Wat ik verwachtte**
+"TestB fell into the void. FINAL KILL!", en als iemand je eraf geslagen heeft "... was knocked into the void by ...".
+
+**Waar in de code**
+`GameListener.java`: `onVoidFall` doodt de speler al tijdens de beweging naar onder y 40. Op dat moment staat de speler nog op de oude plek (boven y 40), dus in `onPlayerDeath` is `inVoid` (`victim.getLocation().getY() < VOID_Y`) nog `false`.
+
+Gevonden in het testverslag, test 2 (27-11-2026).

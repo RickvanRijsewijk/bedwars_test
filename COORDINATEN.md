@@ -1,7 +1,8 @@
 # Coördinaten van de map (world1)
 
 Blokcoördinaten zoals F3 ze laat zien. De plugin zet spelers, villagers en drops zelf midden op het blok (+0,5).
-Gecontroleerd tegen de wereld in `MinecraftServer/world` (27-11-2026): op elke plek staat het verwachte blok.
+Gecontroleerd in een kopie van de map (27-11-2026): op elke plek staat het verwachte blok, alleen zijn in die kopie alle bedden nog rood.
+Zet ze in world1 in de kleur die hieronder staat, anders herkent de plugin de teams niet.
 
 ## Per team
 

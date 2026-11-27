@@ -487,7 +487,8 @@ public class LobbyManager {
 
     private void announceWinner(GameTeam winner) {
         if (winner == null) {
-            Bukkit.getServer().broadcast(Messages.announce("GAME OVER", Messages.info("The game has ended without a winner.")));
+            Bukkit.getServer().broadcast(Messages.announce("GAME OVER",
+                    Messages.info("The game has ended without a winner.")));
             Bukkit.getServer().showTitle(Messages.title("GAME OVER!", Messages.TEXT, Component.empty()));
         } else {
             Bukkit.getServer().broadcast(Messages.announce("GAME OVER", Messages.info(

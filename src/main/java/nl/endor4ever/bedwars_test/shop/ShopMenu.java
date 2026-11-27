@@ -71,7 +71,9 @@ public class ShopMenu implements InventoryHolder {
 
         int missing = offer.price() - offer.owned(player);
         if (missing > 0) {
-            player.sendMessage(Messages.error("You need ").append(offer.describe(missing)).append(Messages.error(" more!")));
+            player.sendMessage(Messages.error("You need ")
+                    .append(offer.describe(missing))
+                    .append(Messages.error(" more!")));
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }

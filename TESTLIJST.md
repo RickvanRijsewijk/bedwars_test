@@ -106,7 +106,7 @@ Zet per test ✅ (goed) of ❌ (fout) in de laatste kolom en schrijf bij ❌ op 
 | 7.4 | **(2 spelers)** Laat je doden door een andere speler | Chat: "*naam* was killed by *naam*." en de killer krijgt je metalen ("+3 Iron ...") | |
 | 7.5 | Spring van de map (onder y 40) | Je gaat dood: "*naam* fell into the void." | |
 | 7.6 | **(2 spelers)** Laat je de void in slaan | "*naam* was knocked into the void by *naam*." | |
-| 7.7 | Ga dood **zonder bed** | Chat eindigt met "**FINAL KILL!**", titel "ELIMINATED!", rood bericht, je wordt spectator met lege inventory | |
+| 7.7 | **(3 spelers, met 2 eindigt het potje meteen)** Ga dood **zonder bed** | Chat eindigt met "**FINAL KILL!**", titel "ELIMINATED!", rood bericht, je wordt spectator met lege inventory | |
 | 7.8 | Ga dood met een zwaard en gereedschap (bed staat nog) | Na het respawnen heb je ze nog | |
 | 7.9 | **(2 spelers)** Laat je slaan, wacht ruim 10 seconden en spring dan in de void | "*naam* fell into the void." zonder killer | |
 | 7.10 | **(2 spelers)** Laat je doodschieten met een pijl | De schutter krijgt de kill en je metalen | |
