@@ -2,6 +2,7 @@ package nl.endor4ever.bedwars_test.commands;
 
 import nl.endor4ever.bedwars_test.GameTeam;
 import nl.endor4ever.bedwars_test.LobbyManager;
+import nl.endor4ever.bedwars_test.Messages;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -27,7 +28,7 @@ public class ForceStartCommand implements CommandExecutor, TabCompleter {
         if (sender instanceof Player) {
             Player p = (Player) sender;
             if (!p.isOp() && !p.hasPermission("bedwars.forcestart")) {
-                p.sendMessage("You don't have permission to use this command.");
+                p.sendMessage(Messages.error("You don't have permission to use this command."));
                 return true;
             }
         }
@@ -39,7 +40,8 @@ public class ForceStartCommand implements CommandExecutor, TabCompleter {
             if (args.length > 1) {
                 team = GameTeam.byName(args[1]);
                 if (team == null) {
-                    sender.sendMessage("Unknown team '" + args[1] + "'. Use Red, Blue, Green or Yellow.");
+                    sender.sendMessage(Messages.error("Unknown team '" + args[1]
+                            + "'. Use Red, Blue, Green or Yellow."));
                     return true;
                 }
             }
@@ -49,11 +51,11 @@ public class ForceStartCommand implements CommandExecutor, TabCompleter {
         }
 
         switch (result) {
-            case STARTED -> sender.sendMessage(solo ? "Test game started." : "Game force-started.");
-            case ALREADY_RUNNING -> sender.sendMessage("A game is already running.");
-            case NOT_ENOUGH_PLAYERS -> sender.sendMessage(solo
+            case STARTED -> sender.sendMessage(Messages.success(solo ? "Test game started." : "Game force-started."));
+            case ALREADY_RUNNING -> sender.sendMessage(Messages.error("A game is already running."));
+            case NOT_ENOUGH_PLAYERS -> sender.sendMessage(Messages.error(solo
                     ? "There are no players in the lobby."
-                    : "You need at least 2 players to start a game. Use /forcestart solo to test alone.");
+                    : "You need at least 2 players to start a game. Use /forcestart solo to test alone."));
         }
         return true;
     }

@@ -3,6 +3,7 @@ package nl.endor4ever.bedwars_test.commands;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import nl.endor4ever.bedwars_test.Messages;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -18,16 +19,16 @@ public class OPSwordCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("This command can only be used by players.");
+            sender.sendMessage(Messages.error("This command can only be used by players."));
             return true;
         }
         if (!player.isOp()) {
-            player.sendMessage("You must be an operator to use this command.");
+            player.sendMessage(Messages.error("You must be an operator to use this command."));
             return true;
         }
 
         player.getInventory().addItem(createOpSword());
-        player.sendMessage("You have been given an OP Sword!");
+        player.sendMessage(Messages.success("You have been given an OP Sword!"));
         return true;
     }
 

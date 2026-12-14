@@ -179,14 +179,11 @@ public class GameListener implements Listener {
     }
 
     private Component deathMessage(Player victim, Player killer, boolean inVoid, boolean finalKill) {
-        Component message = lobbyManager.coloredName(victim);
-        if (killer != null) {
-            message = message.append(Component.text(inVoid ? " was knocked into the void by " : " was killed by ", NamedTextColor.GRAY))
-                    .append(lobbyManager.coloredName(killer));
-        } else {
-            message = message.append(Component.text(inVoid ? " fell into the void" : " died", NamedTextColor.GRAY));
-        }
-        message = message.append(Component.text(".", NamedTextColor.GRAY));
+        Component message = killer != null
+                ? Messages.info(lobbyManager.coloredName(victim),
+                        inVoid ? " was knocked into the void by " : " was killed by ",
+                        lobbyManager.coloredName(killer), ".")
+                : Messages.info(lobbyManager.coloredName(victim), inVoid ? " fell into the void." : " died.");
         if (finalKill) {
             message = message.append(Component.text(" FINAL KILL!", NamedTextColor.AQUA, TextDecoration.BOLD));
         }

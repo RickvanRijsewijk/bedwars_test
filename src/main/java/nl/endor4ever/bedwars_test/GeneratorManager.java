@@ -1,7 +1,5 @@
 package nl.endor4ever.bedwars_test;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -17,8 +15,6 @@ import java.util.List;
  * generator een tier omhoog en dropt hij sneller.
  */
 public class GeneratorManager {
-    private static final String[] TIER_NAMES = { "I", "II", "III", "IV", "V" };
-
     private final Plugin plugin;
     private final List<GameConfig.GeneratorSettings> generators;
     private BukkitTask task;
@@ -92,9 +88,9 @@ public class GeneratorManager {
 
     private void announceUpgrade(GameConfig.GeneratorSettings gen, int tier) {
         String name = gen.name().substring(0, 1).toUpperCase() + gen.name().substring(1);
-        String tierName = tier < TIER_NAMES.length ? TIER_NAMES[tier] : String.valueOf(tier + 1);
         int interval = gen.tiers().get(tier).intervalSeconds();
-        Bukkit.getServer().broadcast(Component.text(name + " generators upgraded to tier " + tierName
-                + "! (every " + interval + "s)", NamedTextColor.AQUA));
+        Bukkit.getServer().broadcast(Messages.announce("GENERATORS", Messages.info(
+                name + " generators are now ", Messages.highlight("Tier " + Messages.roman(tier + 1)),
+                " (every " + interval + "s)!")));
     }
 }

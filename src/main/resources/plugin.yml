@@ -10,19 +10,19 @@ commands:
     description: Toggle flight mode
     usage: /fly
     permission: bedwars_test.fly
-    permission-message: You do not have permission to use this command.
+    permission-message: "§cYou don't have permission to use this command."
   opsword:
     description: Give yourself an OP sword [Developers only]
     usage: /opsword
     permission: bedwars_test.opsword
-    permission-message: You do not have permission to use this command.
+    permission-message: "§cYou don't have permission to use this command."
   forcestart:
     description: Force start the bedwars game (solo = test mode for 1 player)
     usage: /forcestart [solo [team]]
     permission: bedwars.forcestart
-    permission-message: You do not have permission to use this command.
+    permission-message: "§cYou don't have permission to use this command."
   endgame:
     description: End the running bedwars game without a winner [Developers only]
     usage: /endgame
     permission: bedwars.endgame
-    permission-message: You do not have permission to use this command.
+    permission-message: "§cYou don't have permission to use this command."

@@ -127,7 +127,7 @@ public class LobbyManager {
             addPlayer(player);
             player.teleport(player.getWorld().getSpawnLocation());
             player.setGameMode(GameMode.ADVENTURE);
-            player.sendMessage("Welcome to the Bedwars lobby!");
+            player.sendMessage(Messages.info("Welcome to the ", Messages.highlight("Bedwars"), " lobby!"));
             return;
         }
 
@@ -135,17 +135,16 @@ public class LobbyManager {
         if (team != null && !isBedDestroyed(team) && !isEliminated(player)) {
             scoreboard.joinTeam(player, team);
             spawnIntoGame(player, team);
-            player.sendMessage(Component.text("Welcome back! You are on team ", NamedTextColor.GRAY)
-                    .append(team.coloredName()).append(Component.text(".", NamedTextColor.GRAY)));
-            Bukkit.getServer().broadcast(coloredName(player).append(Component.text(" rejoined the game.", NamedTextColor.GRAY)));
+            player.sendMessage(Messages.info("Welcome back! You are on team ", team.coloredName(), "."));
+            Bukkit.getServer().broadcast(Messages.info(coloredName(player), " rejoined the game."));
             return;
         }
 
         makeSpectator(player);
         if (team != null) {
-            player.sendMessage("Your bed was destroyed while you were away. You are now a spectator.");
+            player.sendMessage(Messages.error("Your bed was destroyed while you were away. You are now a spectator."));
         } else {
-            player.sendMessage("A game is in progress. You are spectating until it ends.");
+            player.sendMessage(Messages.info("A game is in progress. You are spectating until it ends."));
         }
     }
 
@@ -157,7 +156,7 @@ public class LobbyManager {
 
         if (wasInGame) {
             String extra = isBedDestroyed(team) ? " and is eliminated." : ". They can rejoin while their bed stands.";
-            Bukkit.getServer().broadcast(coloredName(player).append(Component.text(" left the game" + extra, NamedTextColor.GRAY)));
+            Bukkit.getServer().broadcast(Messages.info(coloredName(player), " left the game" + extra));
         }
 
         scheduleWinCheck();
@@ -169,7 +168,7 @@ public class LobbyManager {
 
     public Component coloredName(Player player) {
         GameTeam team = getTeam(player);
-        return Component.text(player.getName(), team == null ? NamedTextColor.GRAY : team.color());
+        return Component.text(player.getName(), team == null ? Messages.TEXT : team.color());
     }
 
     public List<Player> getOnlineMembers(GameTeam team) {
@@ -219,9 +218,8 @@ public class LobbyManager {
     public void purchaseUpgrade(GameTeam team, TeamUpgrades.Type type, Player buyer) {
         upgrades.upgrade(team, type);
         int level = upgrades.level(team, type);
-        Component message = coloredName(buyer)
-                .append(Component.text(" purchased ", NamedTextColor.GRAY))
-                .append(Component.text(type.displayName() + " " + level, NamedTextColor.AQUA));
+        Component message = Messages.info(coloredName(buyer), " purchased ",
+                Messages.highlight(type.displayName() + " " + Messages.roman(level)), " for your team!");
         for (Player member : getOnlineMembers(team)) {
             PlayerKit.applyUpgrades(member, team, upgrades);
             member.sendMessage(message);
@@ -280,10 +278,8 @@ public class LobbyManager {
         if (isEliminated(player)) {
             player.getInventory().clear();
             makeSpectator(player);
-            player.showTitle(Title.title(
-                    Component.text("ELIMINATED!", NamedTextColor.RED, TextDecoration.BOLD),
-                    Component.text("You are now a spectator", NamedTextColor.GRAY)));
-            player.sendMessage(Component.text("Your bed is destroyed! You are now a spectator until the game ends.", NamedTextColor.RED));
+            player.showTitle(Messages.title("ELIMINATED!", Messages.ERROR, Messages.info("You are now a spectator")));
+            player.sendMessage(Messages.error("Your bed is destroyed! You are now a spectator until the game ends."));
             scheduleWinCheck();
             return;
         }
@@ -306,12 +302,11 @@ public class LobbyManager {
                     respawningPlayers.remove(uuid);
                     cancel();
                     spawnIntoGame(player, team);
-                    player.showTitle(Title.title(Component.text("RESPAWNED!", NamedTextColor.GREEN, TextDecoration.BOLD), Component.empty()));
+                    player.showTitle(Messages.title("RESPAWNED!", Messages.SUCCESS, Component.empty()));
                     return;
                 }
-                player.showTitle(Title.title(
-                        Component.text("YOU DIED!", NamedTextColor.RED, TextDecoration.BOLD),
-                        Component.text("Respawning in " + seconds + "...", NamedTextColor.YELLOW),
+                player.showTitle(Messages.title("YOU DIED!", Messages.ERROR,
+                        Messages.info("Respawning in ", Messages.highlight(seconds), "..."),
                         Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ZERO)));
                 seconds--;
             }
@@ -354,8 +349,8 @@ public class LobbyManager {
         testMode = true;
         testTeam = team;
         startGame();
-        Bukkit.getServer().broadcast(Component.text("TEST MODE: the game won't end by itself. Use /endgame to stop it.",
-                NamedTextColor.LIGHT_PURPLE));
+        Bukkit.getServer().broadcast(Messages.announce("TEST MODE", Messages.info(
+                "The game won't end by itself. Use ", Messages.highlight("/endgame"), " to stop it.")));
         return StartResult.STARTED;
     }
 
@@ -379,7 +374,7 @@ public class LobbyManager {
             @Override
             public void run() {
                 if (lobbyPlayers.size() < MIN_PLAYERS) {
-                    Bukkit.getServer().broadcast(Component.text("Not enough players. Countdown stopped."));
+                    Bukkit.getServer().broadcast(Messages.error("Not enough players. Countdown stopped."));
                     cancelCountdown();
                     return;
                 }
@@ -391,7 +386,8 @@ public class LobbyManager {
                 }
 
                 if (seconds % 10 == 0 || seconds <= 5) {
-                    Bukkit.getServer().broadcast(Component.text("Game starts in " + seconds + " seconds!"));
+                    Bukkit.getServer().broadcast(Messages.info("The game starts in ",
+                            Messages.highlight(seconds), seconds == 1 ? " second!" : " seconds!"));
                 }
                 seconds--;
             }
@@ -437,8 +433,7 @@ public class LobbyManager {
             player.getInventory().clear();
             scoreboard.joinTeam(player, team);
             spawnIntoGame(player, team);
-            player.sendMessage(Component.text("You are on team ", NamedTextColor.GRAY)
-                    .append(team.coloredName()).append(Component.text("!", NamedTextColor.GRAY)));
+            player.sendMessage(Messages.info("You are on team ", team.coloredName(), "!"));
         }
         for (Player online : Bukkit.getOnlinePlayers()) {
             if (getTeam(online) == null) makeSpectator(online);
@@ -446,7 +441,8 @@ public class LobbyManager {
 
         shopManager.spawnShopkeepers();
         startGameTasks();
-        Bukkit.getServer().broadcast(Component.text("Bedwars has begun!"));
+        Bukkit.getServer().broadcast(Messages.announce("BEDWARS", Messages.info(
+                "The game has begun! Protect your bed and destroy the others.")));
     }
 
     public void endGame(GameTeam winner) {
@@ -490,19 +486,16 @@ public class LobbyManager {
     }
 
     private void announceWinner(GameTeam winner) {
-        Component message;
-        Component title;
         if (winner == null) {
-            message = Component.text("The game has ended without a winner.", NamedTextColor.GRAY);
-            title = Component.text("Game over", NamedTextColor.GRAY);
+            Bukkit.getServer().broadcast(Messages.announce("GAME OVER",
+                    Messages.info("The game has ended without a winner.")));
+            Bukkit.getServer().showTitle(Messages.title("GAME OVER!", Messages.TEXT, Component.empty()));
         } else {
-            message = Component.text("GAME OVER > ", NamedTextColor.WHITE, TextDecoration.BOLD)
-                    .append(Component.text("Team " + winner.displayName() + " has won the game!", winner.color())
-                            .decoration(TextDecoration.BOLD, false));
-            title = Component.text("Team " + winner.displayName() + " wins!", winner.color());
+            Bukkit.getServer().broadcast(Messages.announce("GAME OVER", Messages.info(
+                    "Team ", winner.coloredName(), " has won the game!")));
+            Bukkit.getServer().showTitle(Messages.title("TEAM " + winner.displayName().toUpperCase() + " WINS!",
+                    winner.color(), Component.empty()));
         }
-        Bukkit.getServer().broadcast(message);
-        Bukkit.getServer().showTitle(Title.title(title, Component.empty()));
     }
 
     private void updateScoreboard() {
